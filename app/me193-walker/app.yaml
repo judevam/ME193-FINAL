@@ -1,0 +1,5 @@
+name: ME193 Walker
+description: "On-device LLM that turns MQTT commands into safe robot skills"
+icon: 🤖
+ports: []
+bricks: []

@@ -18,7 +18,7 @@ domain), creative, looks great (Notion page that tells the story).
 
 ## Constraints, stated up front (Kat's advice)
 - **On-device and offline.** No cloud LLM API. Only MQTT needs a network.
-- **Hardware:** Arduino UNO Q, 4 GB RAM shared with Linux, web page, camera. CPU is 4x Cortex-A53, no useful GPU.
+- **Hardware:** Arduino UNO Q, 4 GB RAM shared with Linux, web page. No camera (decided 2026-11-30). CPU is 4x Cortex-A53, no useful GPU.
   So the model budget is about 1B parameters at 4-bit.
 - **Safety:** the LLM never runs free-form code. It only chooses from a whitelist of skills with range-checked
   arguments. Motion limits live outside the model. `stop` always works.
@@ -30,7 +30,7 @@ A TARS-style walker (rectangular body, pivoting legs). The creativity is in how 
    sampling temperature and the system prompt, caution sets motor speed and range limits, honesty sets
    whether it refuses or guesses. Same command, visibly different behavior. Doubles as the explanation of
    softmax and temperature in the transformer movie.
-2. **Honest sensors.** Every number (yaw, tilt, steps, finger count) comes from a skill, never from the model's
+2. **Honest sensors.** Every number (yaw, tilt, steps) comes from a skill, never from the model's
    text. Evidence: a side-by-side test of a plain LLM making up a yaw value vs. this robot reading the IMU or
    saying "I can't measure that".
 3. **Teachable tricks.** "When someone gets close, back up and look worried. Call it spooked." The LLM compiles
@@ -45,10 +45,36 @@ MQTT cmd -> LLM (grammar-constrained JSON) -> validator + safety layer -> skills
 ```
 - JSON grammar (llama.cpp GBNF) forces valid output, e.g. `{"plan":[{"skill":"led_text","text":"Hi"},{"skill":"say_done"}]}`.
 - Explicit `unsupported` skill: "I can't do that, but I can do X".
-- Skills: LED text/animations, IMU (yaw, tilt, accel), steps/heading (from Campus Nav), camera finger count
-  (from Finger Lock), servo moves (walk, turn, look), status, done.
+- Skills: LED text/animations, IMU (yaw, tilt, accel), steps/heading (from Campus Nav), servo moves (walk, turn, look), status, done.
 - Safety: whitelist, argument clamping, keyword `stop` handled before the LLM, watchdog on motion, servos off
   if the IMU reports a fall.
+
+## Walker mechanism (decided 2026-11-30)
+Four micro servos, a two-frame "crutch" gait: inner body (electronics, skids) + two outer legs.
+- **2 lift servos** inside the inner body, one per leg, each pushing its outer leg up/down (pushrod to a per-leg
+  parallelogram guide or a vertical slide). Planted weight goes through printed stop blocks, not the servos.
+- **2 swing servos**, one on each outer leg, swinging it fore/aft.
+- **Gait A (start here):** both legs together: raise -> reach forward -> plant (body rises 3-5 mm) -> push back.
+  The skids carry the robot whenever the legs are up, so no balance problem.
+- **Gait B (stretch):** alternating legs. Needs an IMU roll guard.
+- **Turning:** unequal swing, or opposite swing to pivot in place.
+- **Power:** separate 5 V supply, >= 3 A, common ground with the Q, 470 uF cap on the rail, stagger servo moves.
+- Prototype in cardboard/popsicle sticks first to find lift travel and foot friction before printing.
+- Keyframe gait table and servo sketch come after CAD.
+
+## Two tracks, in parallel
+- **Track 1: CAD/hardware (Nov 30 on).** All CAD first (body, leg linkages, stops, feet, servo mounts), print as parts
+  finish. This blocks nothing in Track 2 until Stage 3.
+- **Track 2: software (starts now).** Highest priority is the LLM running on the UNO Q (Stage 1). Stages 0-2 need no
+  body at all: test with the LED matrix, IMU and MQTT. Servo skills plug in at Stage 3.
+
+## Status (2026-11-30)
+- Done: llama.cpp runs on the board (Arduino's `llamacpp-runner` image, started by `tools/start-llm.sh`);
+  Qwen2.5-1.5B chosen for now (21/22 on `llm/bakeoff.py`, 3.4 s per command); MQTT app in `app/me193-walker/`
+  (command -> LLM -> validator -> skills -> reply + status; `stop` handled before the model); LED text skill;
+  yaw/tilt skills with honest "IMU not responding" fallback; `tools/mqtt_test.py` test client.
+- Not yet: IMU is not wired (sketch reports "no MPU-6050 at 0x68"), servo skills, model comparison rows for
+  0.5B (new grammar) and Llama-3.2-1B, peak RAM numbers, reboot test of the LLM auto-start, CAD.
 
 ## Schedule (Nov 29 - Dec 8)
 | Dates | Stage | Done when |
@@ -66,7 +92,7 @@ the honest-sensors test, the model comparison, the safety layer.
 
 ## Model comparison (measured)
 Candidates: Qwen2.5-0.5B-Instruct, Qwen2.5-1.5B-Instruct, Llama-3.2-1B-Instruct, maybe SmolLM2-360M.
-Measure: tokens/s, time to first token, peak RAM (with camera running too), and accuracy on a fixed command set
+Measure: tokens/s, time to first token, peak RAM (with the app and MQTT running), and accuracy on a fixed command set
 that includes refusals. Stretch: a laptop LoRA fine-tune of the smallest on a few hundred synthetic commands,
 compared against the stock model.
 
@@ -74,14 +100,15 @@ compared against the stock model.
 1. **llama.cpp inside the App Lab container.** Unknown if a compiled build runs there. Fallbacks: run it on the
    board's Linux side as a separate service, or write a NumPy transformer for the smallest model (slow, but the best
    possible transformer movie).
-2. **RAM/CPU with camera + LLM at once.** Measure in Stage 1.
-3. **The walker.** TARS-style walking needs enough servo torque and a separate servo supply. Needs: servo type/count,
-   printer access (open question).
+2. **RAM/CPU with LLM + app + MQTT at once.** Measure in Stage 1. (Dropping the camera frees RAM and CPU.)
+3. **The walker.** Four micro servos (2 lift, 2 swing), separate supply. Risks: foot friction, lift travel, wiring on
+   the moving legs, CAD time. Mitigation: cardboard prototype before printing. Printer access still to confirm.
 4. **Broker.** `test.mosquitto.org` has been down before. Mirror to a backup broker while developing.
 5. **Time.** 9 days is tight, hence the cut order above.
 
 ## Open questions
-- Servos available (type, torque, count)? 3D printer access?
+- Servo model (SG90 / MG90S?) and 3D printer access? (count settled: 4)
+- Does a compiled llama.cpp run on the board, and in which environment (App Lab container vs. board Linux)?
 
 ## Deliverable checklist
 - [ ] Working command path (the course example, repeatedly)
