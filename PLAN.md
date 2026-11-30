@@ -37,6 +37,10 @@ A TARS-style walker (rectangular body, pivoting legs). The creativity is in how 
    that into a saved macro that runs without the model afterward and can be called by name.
 4. **Emotion through motion.** BB-8-style moods: the model outputs a mood, fixed motion and LED-matrix patterns play.
 Later ideas if there is time: named places (dead reckoning + AprilTags).
+5. **A voice (sidelined 2026-11-30, stretch only).** Findings: the UNO Q's Linux audio is analog only (headphone / line-out
+   / earpiece; no external I2S), so the NS4168 I2S amp kit will not connect to it directly. Options: a USB audio
+   adapter or USB speaker (via a powered USB-C hub), or an analog amp (PAM8403/PAM8302) if the board's audio pins are
+   reachable. Speech: espeak-ng (offline), speaking only the code-written reply sentences, never raw model text.
 
 ## Architecture
 ```
@@ -62,6 +66,16 @@ Four micro servos, a two-frame "crutch" gait: inner body (electronics, skids) + 
 - Prototype in cardboard/popsicle sticks first to find lift travel and foot friction before printing.
 - Keyframe gait table and servo sketch come after CAD.
 
+## Stretch goal (later, not now): learn to get up after a fall
+Idea: use RL, a small neural net, or some other ML to teach the robot to recover after it is knocked down.
+Not planned for the Dec 8 deadline; only if the must-haves are finished and there is time left. Notes for when it comes up:
+- The IMU already detects a fall (tilt over 45 deg turns the servos off), so the trigger exists.
+- Four servos (2 lift, 2 swing) is a small action space; the IMU gives the state (pitch, roll, yaw rate).
+- Likely approach: train in simulation (or a simple physics model) and transfer, or use a small search/evolution over
+  scripted get-up sequences, rather than learning on the real robot where falls are slow and can break parts.
+- Safety rules would stay outside the learned policy: servo angle limits, current/time limits, and `stop`.
+- Whether the body can physically right itself at all (leg reach, torque) has to be settled in the CAD first.
+
 ## Two tracks, in parallel
 - **Track 1: CAD/hardware (Nov 30 on).** All CAD first (body, leg linkages, stops, feet, servo mounts), print as parts
   finish. This blocks nothing in Track 2 until Stage 3.
@@ -73,8 +87,21 @@ Four micro servos, a two-frame "crutch" gait: inner body (electronics, skids) + 
   Qwen2.5-1.5B chosen for now (21/22 on `llm/bakeoff.py`, 3.4 s per command); MQTT app in `app/me193-walker/`
   (command -> LLM -> validator -> skills -> reply + status; `stop` handled before the model); LED text skill;
   yaw/tilt skills with honest "IMU not responding" fallback; `tools/mqtt_test.py` test client.
-- Not yet: IMU is not wired (sketch reports "no MPU-6050 at 0x68"), servo skills, model comparison rows for
-  0.5B (new grammar) and Llama-3.2-1B, peak RAM numbers, reboot test of the LLM auto-start, CAD.
+- Done (2026-11-30, later): IMU wired and reporting real yaw/tilt; model comparison finished (Qwen2.5-1.5B chosen,
+  see `llm/RESULTS.md`); gait software written and tested with the servos unplugged: `walk N`, `back N`, `left N`,
+  `right N` skills (model -> validator clamps to 5 steps per command, 8 per plan -> sketch gait state machine),
+  `stop` returns the legs to rest in ~0.3 s, tilt over 45 deg while moving turns the servos off, 30 s watchdog on the MCU.
+  Model routes the new commands correctly (29/30 on `llm/bakeoff.py`).
+- Not yet: reboot test of the LLM auto-start, true model RAM footprint, CAD, and tuning the gait on the real robot.
+
+### Gait calibration checklist (when the body is built)
+All constants are at the top of `app/me193-walker/sketch/sketch.ino`. Default pins: lift L=D3, lift R=D5, swing L=D6, swing R=D9.
+1. Power the servos from a separate 5 V supply, grounds shared. Keep the legs off the ground for the first run.
+2. Send `walk forward 1 steps`. If a lift servo moves the wrong way, swap its `LIFT_UP`/`LIFT_DOWN` values.
+3. Set `LIFT_UP` / `LIFT_DOWN` so the planted legs raise the body about 3-5 mm.
+4. If a leg swings the wrong way for "forward", flip its `SWING_SIGN`. Then tune `SWING_AMP`.
+5. Try `left 2` and `right 2`; if it turns the wrong way, swap the left and right turn directions in `gait_start`.
+6. Raise `GAIT_SPEED` in `skills.py` only after the motion is reliable at speed 2.
 
 ## Schedule (Nov 29 - Dec 8)
 | Dates | Stage | Done when |

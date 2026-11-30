@@ -28,13 +28,21 @@ class Imu:
         threading.Thread(target=self._run, daemon=True).start()
 
     def _run(self):
+        last_report = 0.0
+        total = 0
+        error = None
         while True:
             try:
                 for _ in range(3):  # drain quickly if a backlog built up
-                    if self._ingest(Bridge.call("read_samples")) < 40:
+                    n = self._ingest(Bridge.call("read_samples"))
+                    total += n
+                    if n < 40:
                         break
-            except Exception:
-                pass
+            except Exception as exc:
+                error = repr(exc)
+            if time.time() - last_report > 5 and total < 1000:  # debug output, only at startup
+                last_report = time.time()
+                print(f"imu: {total} samples so far, last error: {error}", flush=True)
             time.sleep(0.25)
 
     def _ingest(self, text):

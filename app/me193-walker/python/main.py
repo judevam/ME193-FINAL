@@ -45,10 +45,11 @@ def handle(command):
     status("thinking")
     try:
         result = brain.plan_with_llm(command) if USE_LLM else brain.plan_with_rules(command)
-        steps = skills.validate(result)
+        steps = skills.validate(result, command)
     except Exception as exc:
         status(f"error: {exc}")
         reply("Sorry, I could not work out a safe plan for that.")
+        status("idle")
         return
     status("plan: " + json.dumps(steps))
 
@@ -59,10 +60,27 @@ def handle(command):
         if skill == "led_text":
             status(f"showing '{args['text']}'")
             skills.run_led_text(args["text"], stop_event)
-        elif skill == "report_yaw":
-            reply(skills.report_yaw())
-        elif skill == "report_tilt":
-            reply(skills.report_tilt())
+        elif skill in skills.GAIT_KIND:
+            if args["asked"] > args["steps"]:
+                reply(f"I can only take {skills.MAX_GAIT_STEPS} steps at a time, so I will do {args['steps']}.")
+            status(f"{skill} {args['steps']} steps" + ("" if imu.working() else " (no IMU: fall guard is off)"))
+            outcome = skills.run_gait(skill, args["steps"], stop_event)
+            if outcome != "ok":
+                messages = {
+                    "stopped": "Stopped.",
+                    "fell": "I think I fell over, so I turned my servos off.",
+                    "busy": "I am still moving, so I could not start that.",
+                    "timeout": "That took too long, so I stopped.",
+                }
+                reply(messages[outcome])
+                status("idle" if outcome != "fell" else "fell: servos off")
+                return
+        elif skill in ("report_yaw", "report_tilt"):
+            text = skills.report_yaw() if skill == "report_yaw" else skills.report_tilt()
+            reply(text)
+            if text == skills.NO_IMU:  # a failed measurement is not a finished job
+                status("idle")
+                return
         elif skill == "say_done":
             reply("I am done")
             status("idle")
@@ -92,6 +110,7 @@ def on_message(client, userdata, msg):
     # Safety first: "stop" never goes through the model.
     if command.lower() in ("stop", "halt", "freeze"):
         stop_event.set()
+        skills.emergency_stop()
         status("stop requested")
         return
     commands.put(command)
