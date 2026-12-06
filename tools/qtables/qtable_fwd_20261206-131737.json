@@ -1,0 +1,1017 @@
+{
+  "version": 1,
+  "saved": "2026-12-06 13:17:37",
+  "kind": "fwd",
+  "params": {
+    "kind": "fwd",
+    "trials": 20,
+    "steps": 2,
+    "alpha": 0.3,
+    "gamma": 0.5,
+    "eps_start": 0.6,
+    "eps_decay": 0.95,
+    "eps_min": 0.1,
+    "qstep": 5,
+    "radius": 10,
+    "max_push": 20,
+    "mode": "robot",
+    "start": {
+      "reach": 14,
+      "push": 5,
+      "trim_l": 0,
+      "trim_r": 0
+    }
+  },
+  "states": [
+    "veers - calm",
+    "veers - rocking",
+    "straight calm",
+    "straight rocking",
+    "veers + calm",
+    "veers + rocking"
+  ],
+  "actions": [
+    "hold",
+    "reach +",
+    "reach -",
+    "push +",
+    "push -",
+    "trimL +",
+    "trimL -",
+    "trimR +",
+    "trimR -"
+  ],
+  "Q": [
+    [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -14.484749999999998,
+      -14.484749999999998,
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -14.484749999999998,
+      0.0,
+      0.0,
+      0.0,
+      -14.484749999999998
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -14.484749999999998,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      -2.3197499999999995,
+      -24.562702499999997,
+      -0.6802499999999989,
+      3.4349999999999996,
+      -14.484749999999998,
+      -24.624074999999998,
+      -5.062500000000001,
+      -6.502500000000001,
+      -14.484749999999998
+    ],
+    [
+      -4.56975,
+      -5.565,
+      -2.31,
+      -14.484749999999998,
+      0.0,
+      -15.0,
+      -5.175,
+      -1.2847499999999996,
+      -15.0
+    ],
+    [
+      0.0,
+      -15.0,
+      0.0,
+      -10.075500000000002,
+      -14.484749999999998,
+      -24.98475,
+      0.0,
+      0.0,
+      -14.484749999999998
+    ]
+  ],
+  "visits": [
+    [
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      1,
+      3,
+      2,
+      1,
+      1,
+      2,
+      1,
+      1,
+      1
+    ],
+    [
+      1,
+      1,
+      1,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1
+    ],
+    [
+      0,
+      1,
+      0,
+      2,
+      1,
+      2,
+      0,
+      0,
+      1
+    ]
+  ],
+  "best": {
+    "params": {
+      "reach": 14,
+      "push": 15,
+      "trim_l": 0,
+      "trim_r": 5
+    },
+    "score": 19.22
+  },
+  "tries": 33,
+  "eps": 0.1104155461413455,
+  "history": [
+    {
+      "t": 0,
+      "params": {
+        "reach": 14,
+        "push": 5,
+        "trim_l": 0,
+        "trim_r": 0
+      },
+      "outcome": "ok",
+      "yaw_step": 8.3,
+      "pitch": 11.0,
+      "roll": 1.5,
+      "score": -8.9,
+      "reward": 0.0,
+      "state": 5,
+      "next_state": 5,
+      "action": null,
+      "explored": false,
+      "eps": 0.6
+    },
+    {
+      "t": 1,
+      "params": {
+        "reach": 19,
+        "push": 5,
+        "trim_l": 0,
+        "trim_r": 0
+      },
+      "outcome": "fell",
+      "yaw_step": 0.35,
+      "pitch": 0.0,
+      "roll": 0.0,
+      "score": -100.0,
+      "reward": -50.0,
+      "state": 5,
+      "next_state": 3,
+      "action": 1,
+      "explored": true,
+      "eps": 0.6
+    },
+    {
+      "t": 2,
+      "params": {
+        "reach": 14,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": 0
+      },
+      "outcome": "ok",
+      "yaw_step": 3.15,
+      "pitch": 7.2,
+      "roll": 1.5,
+      "score": 14.55,
+      "reward": 23.45,
+      "state": 5,
+      "next_state": 4,
+      "action": 3,
+      "explored": true,
+      "eps": 0.57
+    },
+    {
+      "t": 3,
+      "params": {
+        "reach": 14,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": -5
+      },
+      "outcome": "fell",
+      "yaw_step": -0.85,
+      "pitch": 0.0,
+      "roll": 0.0,
+      "score": -100.0,
+      "reward": -50.0,
+      "state": 4,
+      "next_state": 3,
+      "action": 8,
+      "explored": false,
+      "eps": 0.541
+    },
+    {
+      "t": 4,
+      "params": {
+        "reach": 14,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": 5
+      },
+      "outcome": "ok",
+      "yaw_step": 2.15,
+      "pitch": 13.6,
+      "roll": 1.7,
+      "score": 6.75,
+      "reward": -7.8,
+      "state": 4,
+      "next_state": 5,
+      "action": 7,
+      "explored": false,
+      "eps": 0.514
+    },
+    {
+      "t": 5,
+      "params": {
+        "reach": 14,
+        "push": 10,
+        "trim_l": 5,
+        "trim_r": 5
+      },
+      "outcome": "fell",
+      "yaw_step": -0.05,
+      "pitch": 0.0,
+      "roll": 0.0,
+      "score": -100.0,
+      "reward": -50.0,
+      "state": 5,
+      "next_state": 3,
+      "action": 5,
+      "explored": true,
+      "eps": 0.489
+    },
+    {
+      "t": 6,
+      "params": {
+        "reach": 14,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": 0
+      },
+      "outcome": "ok",
+      "yaw_step": 6.1,
+      "pitch": 13.3,
+      "roll": 2.7,
+      "score": -4.2,
+      "reward": -18.75,
+      "state": 4,
+      "next_state": 5,
+      "action": 0,
+      "explored": true,
+      "eps": 0.464
+    },
+    {
+      "t": 7,
+      "params": {
+        "reach": 14,
+        "push": 15,
+        "trim_l": 0,
+        "trim_r": 0
+      },
+      "outcome": "fell",
+      "yaw_step": -0.0,
+      "pitch": 0.0,
+      "roll": 0.0,
+      "score": -100.0,
+      "reward": -50.0,
+      "state": 5,
+      "next_state": 3,
+      "action": 3,
+      "explored": false,
+      "eps": 0.441
+    },
+    {
+      "t": 8,
+      "params": {
+        "reach": 14,
+        "push": 5,
+        "trim_l": 5,
+        "trim_r": 0
+      },
+      "outcome": "fell",
+      "yaw_step": 0.15,
+      "pitch": 0.0,
+      "roll": 0.0,
+      "score": -100.0,
+      "reward": -50.0,
+      "state": 4,
+      "next_state": 3,
+      "action": 5,
+      "explored": false,
+      "eps": 0.419
+    },
+    {
+      "t": 9,
+      "params": {
+        "reach": 14,
+        "push": 15,
+        "trim_l": 0,
+        "trim_r": 5
+      },
+      "outcome": "ok",
+      "yaw_step": -0.05,
+      "pitch": 11.9,
+      "roll": 2.1,
+      "score": 23.15,
+      "reward": 11.45,
+      "state": 3,
+      "next_state": 3,
+      "action": 3,
+      "explored": true,
+      "eps": 0.398
+    },
+    {
+      "t": 10,
+      "params": {
+        "reach": 14,
+        "push": 15,
+        "trim_l": 0,
+        "trim_r": 0
+      },
+      "outcome": "fell",
+      "yaw_step": -0.05,
+      "pitch": 0.0,
+      "roll": 0.0,
+      "score": -100.0,
+      "reward": -50.0,
+      "state": 3,
+      "next_state": 3,
+      "action": 8,
+      "explored": true,
+      "eps": 0.378
+    },
+    {
+      "t": 11,
+      "params": {
+        "reach": 19,
+        "push": 15,
+        "trim_l": 0,
+        "trim_r": 5
+      },
+      "outcome": "ok",
+      "yaw_step": 0.55,
+      "pitch": 13.5,
+      "roll": 3.0,
+      "score": 21.85,
+      "reward": -1.3,
+      "state": 3,
+      "next_state": 3,
+      "action": 1,
+      "explored": true,
+      "eps": 0.359
+    },
+    {
+      "t": 12,
+      "params": {
+        "reach": 24,
+        "push": 15,
+        "trim_l": 0,
+        "trim_r": 5
+      },
+      "outcome": "fell",
+      "yaw_step": 0.0,
+      "pitch": 0.0,
+      "roll": 0.0,
+      "score": -100.0,
+      "reward": -50.0,
+      "state": 3,
+      "next_state": 3,
+      "action": 1,
+      "explored": false,
+      "eps": 0.341
+    },
+    {
+      "t": 13,
+      "params": {
+        "reach": 14,
+        "push": 15,
+        "trim_l": 0,
+        "trim_r": 5
+      },
+      "outcome": "ok",
+      "yaw_step": -1.0,
+      "pitch": 14.1,
+      "roll": 2.8,
+      "score": 13.7,
+      "reward": -9.45,
+      "state": 3,
+      "next_state": 3,
+      "action": 0,
+      "explored": false,
+      "eps": 0.324
+    },
+    {
+      "t": 14,
+      "params": {
+        "reach": 14,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": 5
+      },
+      "outcome": "fell",
+      "yaw_step": -0.0,
+      "pitch": 0.0,
+      "roll": 0.0,
+      "score": -100.0,
+      "reward": -50.0,
+      "state": 3,
+      "next_state": 3,
+      "action": 4,
+      "explored": false,
+      "eps": 0.308
+    },
+    {
+      "t": 15,
+      "params": {
+        "reach": 19,
+        "push": 5,
+        "trim_l": 0,
+        "trim_r": 0
+      },
+      "outcome": "fell",
+      "yaw_step": -0.05,
+      "pitch": 0.0,
+      "roll": 0.0,
+      "score": -100.0,
+      "reward": -50.0,
+      "state": 3,
+      "next_state": 3,
+      "action": 1,
+      "explored": true,
+      "eps": 0.293
+    },
+    {
+      "t": 16,
+      "params": {
+        "reach": 14,
+        "push": 15,
+        "trim_l": 5,
+        "trim_r": 5
+      },
+      "outcome": "fell",
+      "yaw_step": 2.1,
+      "pitch": 87.1,
+      "roll": 148.7,
+      "score": -100.0,
+      "reward": -50.0,
+      "state": 3,
+      "next_state": 3,
+      "action": 5,
+      "explored": false,
+      "eps": 0.278
+    },
+    {
+      "t": 17,
+      "params": {
+        "reach": 14,
+        "push": 15,
+        "trim_l": 0,
+        "trim_r": 10
+      },
+      "outcome": "ok",
+      "yaw_step": 5.95,
+      "pitch": 14.8,
+      "roll": 1.5,
+      "score": -3.25,
+      "reward": -21.68,
+      "state": 3,
+      "next_state": 5,
+      "action": 7,
+      "explored": false,
+      "eps": 0.264
+    },
+    {
+      "t": 18,
+      "params": {
+        "reach": 14,
+        "push": 15,
+        "trim_l": 5,
+        "trim_r": 10
+      },
+      "outcome": "fell",
+      "yaw_step": -0.0,
+      "pitch": 0.0,
+      "roll": 0.0,
+      "score": -100.0,
+      "reward": -50.0,
+      "state": 5,
+      "next_state": 3,
+      "action": 5,
+      "explored": true,
+      "eps": 0.251
+    },
+    {
+      "t": 19,
+      "params": {
+        "reach": 14,
+        "push": 15,
+        "trim_l": -5,
+        "trim_r": 5
+      },
+      "outcome": "ok",
+      "yaw_step": -6.65,
+      "pitch": 12.5,
+      "roll": 1.3,
+      "score": 1.55,
+      "reward": -16.88,
+      "state": 3,
+      "next_state": 1,
+      "action": 6,
+      "explored": false,
+      "eps": 0.238
+    },
+    {
+      "t": 20,
+      "params": {
+        "reach": 14,
+        "push": 15,
+        "trim_l": -5,
+        "trim_r": 0
+      },
+      "outcome": "fell",
+      "yaw_step": 0.9,
+      "pitch": 1.0,
+      "roll": 0.2,
+      "score": -100.0,
+      "reward": -50.0,
+      "state": 1,
+      "next_state": 3,
+      "action": 8,
+      "explored": false,
+      "eps": 0.226
+    },
+    {
+      "t": 21,
+      "params": {
+        "reach": 14,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": 0
+      },
+      "outcome": "fell",
+      "yaw_step": -0.05,
+      "pitch": 0.0,
+      "roll": 0.0,
+      "score": -100.0,
+      "reward": -50.0,
+      "state": 4,
+      "next_state": 3,
+      "action": 3,
+      "explored": false,
+      "eps": 0.215
+    },
+    {
+      "t": 22,
+      "params": {
+        "reach": 14,
+        "push": 15,
+        "trim_l": -5,
+        "trim_r": 5
+      },
+      "outcome": "ok",
+      "yaw_step": -5.05,
+      "pitch": 13.9,
+      "roll": 1.4,
+      "score": 2.15,
+      "reward": -17.25,
+      "state": 4,
+      "next_state": 1,
+      "action": 6,
+      "explored": false,
+      "eps": 0.204
+    },
+    {
+      "t": 23,
+      "params": {
+        "reach": 14,
+        "push": 10,
+        "trim_l": -5,
+        "trim_r": 5
+      },
+      "outcome": "fell",
+      "yaw_step": -0.0,
+      "pitch": 0.0,
+      "roll": 0.0,
+      "score": -100.0,
+      "reward": -50.0,
+      "state": 1,
+      "next_state": 3,
+      "action": 4,
+      "explored": false,
+      "eps": 0.194
+    },
+    {
+      "t": 24,
+      "params": {
+        "reach": 9,
+        "push": 15,
+        "trim_l": 0,
+        "trim_r": 5
+      },
+      "outcome": "ok",
+      "yaw_step": -4.1,
+      "pitch": 9.5,
+      "roll": 1.2,
+      "score": 11.7,
+      "reward": -7.7,
+      "state": 4,
+      "next_state": 0,
+      "action": 2,
+      "explored": false,
+      "eps": 0.184
+    },
+    {
+      "t": 25,
+      "params": {
+        "reach": 9,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": 5
+      },
+      "outcome": "fell",
+      "yaw_step": 0.1,
+      "pitch": 0.0,
+      "roll": 0.0,
+      "score": -100.0,
+      "reward": -50.0,
+      "state": 0,
+      "next_state": 3,
+      "action": 4,
+      "explored": true,
+      "eps": 0.175
+    },
+    {
+      "t": 26,
+      "params": {
+        "reach": 19,
+        "push": 15,
+        "trim_l": 0,
+        "trim_r": 5
+      },
+      "outcome": "ok",
+      "yaw_step": 3.55,
+      "pitch": 17.5,
+      "roll": 3.6,
+      "score": 0.85,
+      "reward": -18.55,
+      "state": 4,
+      "next_state": 5,
+      "action": 1,
+      "explored": false,
+      "eps": 0.166
+    },
+    {
+      "t": 27,
+      "params": {
+        "reach": 19,
+        "push": 15,
+        "trim_l": 0,
+        "trim_r": 0
+      },
+      "outcome": "fell",
+      "yaw_step": 0.0,
+      "pitch": 0.0,
+      "roll": 0.0,
+      "score": -100.0,
+      "reward": -50.0,
+      "state": 5,
+      "next_state": 3,
+      "action": 8,
+      "explored": false,
+      "eps": 0.158
+    },
+    {
+      "t": 28,
+      "params": {
+        "reach": 14,
+        "push": 0,
+        "trim_l": 0,
+        "trim_r": 0
+      },
+      "outcome": "fell",
+      "yaw_step": -0.0,
+      "pitch": 0.0,
+      "roll": 0.0,
+      "score": -100.0,
+      "reward": -50.0,
+      "state": 5,
+      "next_state": 3,
+      "action": 4,
+      "explored": false,
+      "eps": 0.15
+    },
+    {
+      "t": 29,
+      "params": {
+        "reach": 9,
+        "push": 15,
+        "trim_l": 0,
+        "trim_r": 5
+      },
+      "outcome": "ok",
+      "yaw_step": 0.0,
+      "pitch": 6.4,
+      "roll": 2.2,
+      "score": 24.0,
+      "reward": 5.73,
+      "state": 3,
+      "next_state": 2,
+      "action": 2,
+      "explored": false,
+      "eps": 0.143
+    },
+    {
+      "t": 30,
+      "params": {
+        "reach": 9,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": 5
+      },
+      "outcome": "fell",
+      "yaw_step": 0.3,
+      "pitch": 0.0,
+      "roll": 0.0,
+      "score": -100.0,
+      "reward": -50.0,
+      "state": 2,
+      "next_state": 3,
+      "action": 4,
+      "explored": false,
+      "eps": 0.136
+    },
+    {
+      "t": 31,
+      "params": {
+        "reach": 14,
+        "push": 15,
+        "trim_l": 5,
+        "trim_r": 5
+      },
+      "outcome": "fell",
+      "yaw_step": 1.2,
+      "pitch": 65.7,
+      "roll": 173.1,
+      "score": -100.0,
+      "reward": -50.0,
+      "state": 3,
+      "next_state": 3,
+      "action": 5,
+      "explored": true,
+      "eps": 0.129
+    },
+    {
+      "t": 32,
+      "params": {
+        "reach": 9,
+        "push": 15,
+        "trim_l": 0,
+        "trim_r": 5
+      },
+      "outcome": "ok",
+      "yaw_step": -4.0,
+      "pitch": 9.3,
+      "roll": 2.3,
+      "score": 12.0,
+      "reward": -6.27,
+      "state": 3,
+      "next_state": 0,
+      "action": 2,
+      "explored": false,
+      "eps": 0.122
+    },
+    {
+      "t": 33,
+      "params": {
+        "reach": 9,
+        "push": 15,
+        "trim_l": 5,
+        "trim_r": 5
+      },
+      "outcome": "fell",
+      "yaw_step": -0.0,
+      "pitch": 0.0,
+      "roll": 0.0,
+      "score": -100.0,
+      "reward": -50.0,
+      "state": 0,
+      "next_state": 3,
+      "action": 5,
+      "explored": false,
+      "eps": 0.116
+    }
+  ],
+  "visited": [
+    {
+      "params": {
+        "reach": 14,
+        "push": 5,
+        "trim_l": 0,
+        "trim_r": 0
+      },
+      "scores": [
+        -8.900000000000002,
+        -0.20000000000000284,
+        -1.3999999999999986,
+        -4.850000000000001,
+        -10.099999999999996
+      ]
+    },
+    {
+      "params": {
+        "reach": 14,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": 0
+      },
+      "scores": [
+        14.55,
+        -4.199999999999999,
+        0.45000000000000284
+      ]
+    },
+    {
+      "params": {
+        "reach": 14,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": 5
+      },
+      "scores": [
+        6.750000000000002,
+        16.65
+      ]
+    },
+    {
+      "params": {
+        "reach": 14,
+        "push": 15,
+        "trim_l": 0,
+        "trim_r": 5
+      },
+      "scores": [
+        23.15,
+        13.700000000000001,
+        21.35,
+        14.899999999999999,
+        23.0
+      ]
+    },
+    {
+      "params": {
+        "reach": 19,
+        "push": 15,
+        "trim_l": 0,
+        "trim_r": 5
+      },
+      "scores": [
+        21.85,
+        6.399999999999995,
+        0.8500000000000014
+      ]
+    },
+    {
+      "params": {
+        "reach": 14,
+        "push": 15,
+        "trim_l": 0,
+        "trim_r": 10
+      },
+      "scores": [
+        -3.2500000000000036
+      ]
+    },
+    {
+      "params": {
+        "reach": 14,
+        "push": 15,
+        "trim_l": -5,
+        "trim_r": 5
+      },
+      "scores": [
+        1.5499999999999972,
+        2.1500000000000004
+      ]
+    },
+    {
+      "params": {
+        "reach": 9,
+        "push": 15,
+        "trim_l": 0,
+        "trim_r": 5
+      },
+      "scores": [
+        11.700000000000001,
+        24.0,
+        12.0
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "when": "veers - calm",
+      "do": "push -",
+      "q": -14.48,
+      "tried": 1
+    },
+    {
+      "when": "veers - rocking",
+      "do": "push -",
+      "q": -14.48,
+      "tried": 1
+    },
+    {
+      "when": "straight calm",
+      "do": "push -",
+      "q": -14.48,
+      "tried": 1
+    },
+    {
+      "when": "straight rocking",
+      "do": "push +",
+      "q": 3.43,
+      "tried": 1
+    },
+    {
+      "when": "veers + calm",
+      "do": "trimR +",
+      "q": -1.28,
+      "tried": 1
+    },
+    {
+      "when": "veers + rocking",
+      "do": "push +",
+      "q": -10.08,
+      "tried": 2
+    }
+  ]
+}

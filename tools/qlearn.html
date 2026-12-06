@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CLARS Q-Learning</title>
+<style>
+:root{--bg:#07090c;--metal1:#1b2027;--metal2:#12161b;--edge:#2e3640;--edge2:#434e5b;--text:#c9d3dd;--dim:#6f7d8c;
+  --amber:#ffb454;--amber2:#c27f1e;--ice:#7fd6ff;--ok:#6ee7a0;--bad:#ff5c5c;--mono:"Cascadia Mono","Consolas","SF Mono",Menlo,monospace}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:13px/1.45 var(--mono)}
+#stars{position:fixed;inset:0;z-index:0;opacity:.45}
+.wrap{position:relative;z-index:1;max-width:1500px;margin:0 auto;padding:14px 16px 28px}
+header{display:flex;align-items:center;gap:18px;padding:10px 16px;margin-bottom:14px;border:1px solid var(--edge);
+  background:linear-gradient(180deg,var(--metal1),var(--metal2));border-radius:3px;position:relative}
+header:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--amber)}
+h1{margin:0;font-size:20px;letter-spacing:.34em;font-weight:600;color:#e8eef5}
+h1 small{display:block;font-size:10px;letter-spacing:.3em;color:var(--dim);font-weight:400}
+.spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:3px 10px;border:1px solid var(--edge2);border-radius:2px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);text-decoration:none}
+a.pill:hover{color:var(--amber);border-color:var(--amber)}
+.grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:14px;align-items:start}
+@media(max-width:1000px){.grid{grid-template-columns:1fr}}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.panel{border:1px solid var(--edge);border-radius:3px;background:linear-gradient(180deg,var(--metal1),var(--metal2))}
+.panel h2{margin:0;padding:8px 14px;font-size:10px;letter-spacing:.32em;text-transform:uppercase;color:var(--amber);border-bottom:1px solid var(--edge);font-weight:500}
+.body{padding:12px 14px}
+.dim{color:var(--dim)} .note{font-size:11px;color:var(--dim);margin-top:8px}
+button{font:inherit;color:var(--text);background:linear-gradient(180deg,#252c35,#191e25);border:1px solid var(--edge2);border-radius:2px;padding:7px 10px;cursor:pointer;letter-spacing:.06em}
+button:hover:not(:disabled){border-color:var(--amber);color:var(--amber)}
+button:disabled{opacity:.35;cursor:default}
+button.go{background:linear-gradient(180deg,var(--amber),var(--amber2));color:#1a1100;border-color:var(--amber);font-weight:700}
+button.go:hover:not(:disabled){color:#000;background:var(--amber)}
+button.stop{background:linear-gradient(180deg,#b3202a,#7d141b);color:#fff;border-color:#ff8a8a;font-weight:700}
+button.stop:hover:not(:disabled){color:#fff;background:linear-gradient(180deg,#d62a36,#941a22)}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+.form{display:grid;grid-template-columns:1fr 132px;gap:6px 10px;align-items:center}
+.form label{color:var(--dim);font-size:11px}
+input,select{font:inherit;color:#e8eef5;background:#05070a;border:1px solid var(--edge2);border-radius:2px;padding:4px 6px;width:100%}
+input:focus,select:focus{outline:none;border-color:var(--amber)}
+.sub{font-size:9px;letter-spacing:.28em;color:var(--dim);text-transform:uppercase;margin:12px 0 6px}
+#msg{font-size:12px;min-height:34px;color:var(--ice);word-break:break-word}
+#msg.err{color:var(--bad)} #msg.wait{color:var(--amber)}
+.bar{height:8px;background:#05070a;border:1px solid var(--edge);margin:8px 0}
+.bar i{display:block;height:100%;width:0;background:var(--amber);transition:width .3s}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;font-size:12px}.kv b{color:#e8eef5;font-weight:500;text-align:right}
+canvas{display:block;max-width:100%;border:1px solid var(--edge);background:#05070a}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+#rules div{padding:3px 0;border-bottom:1px dashed #131820}
+#rules b{color:var(--amber);font-weight:500}
+table{border-collapse:collapse;width:100%;font-size:11px}
+th{color:var(--dim);font-weight:400;font-size:9px;letter-spacing:.14em;text-transform:uppercase;text-align:left;padding:3px 6px;border-bottom:1px solid var(--edge)}
+td{padding:3px 6px;border-bottom:1px dashed #131820;white-space:nowrap}
+tr.fell td{color:var(--bad)} tr.ex td:nth-child(3){color:var(--ice)}
+#readout{min-height:18px;font-size:12px;color:var(--ice);margin-top:6px}
+.tablewrap{overflow-x:auto}
+</style></head>
+<body>
+<canvas id="stars"></canvas>
+<div class="wrap">
+<header>
+  <div><h1>C.L.A.R.S.<small>Q-LEARNING &middot; TEACHING THE WALKER TO WALK</small></h1></div>
+  <div class="spacer"></div>
+  <a class="pill" href="/">&larr; mission control</a>
+  <span class="pill" id="pConn">server</span>
+</header>
+
+<div class="grid">
+<div class="col">
+  <div class="panel"><h2>Learning run</h2><div class="body">
+    <div class="form">
+      <label>move to learn</label><select id="kind"><option value="fwd">walk forward</option><option value="back">walk backward</option></select>
+      <label>run on</label><select id="mode"><option value="robot">the robot</option><option value="simulated">simulator</option></select>
+      <label>tries</label><input id="trials" type="number" value="40" min="1" max="200">
+      <label>steps per try</label><input id="steps" type="number" value="2" min="1" max="5">
+    </div>
+    <div class="sub">Starting gait (degrees)</div>
+    <div class="form">
+      <label>reach</label><input id="s_reach" type="number">
+      <label>push back</label><input id="s_push" type="number">
+      <label>trim left</label><input id="s_trim_l" type="number">
+      <label>trim right</label><input id="s_trim_r" type="number">
+    </div>
+    <div class="sub">Safety limits</div>
+    <div class="form">
+      <label>stay within +- of start</label><input id="radius" type="number" value="6" min="1" max="12">
+      <label>push never above</label><input id="max_push" type="number" value="10" min="0" max="20">
+      <label>change per action</label><input id="qstep" type="number" value="2" min="1" max="5">
+    </div>
+    <div class="sub">Learning</div>
+    <div class="form">
+      <label>alpha (learning rate)</label><input id="alpha" type="number" value="0.3" step="0.05" min="0.01" max="1">
+      <label>gamma (looks ahead)</label><input id="gamma" type="number" value="0.5" step="0.05" min="0" max="0.99">
+      <label>epsilon start (explore)</label><input id="eps_start" type="number" value="0.6" step="0.05" min="0" max="1">
+      <label>epsilon decay / try</label><input id="eps_decay" type="number" value="0.95" step="0.01" min="0.8" max="1">
+    </div>
+    <div class="btns"><button class="go" id="start">START</button><button class="stop" id="stop" disabled>STOP</button>
+      <button id="resume" disabled>CONTINUE</button><button id="reset">Reset table</button></div>
+    <div class="note">Robot on the floor, clear space ahead and behind, your hand near the servo battery. The IMU level must be set. STOP, Esc or the main page's STOP all end the run.</div>
+  </div></div>
+
+  <div class="panel"><h2>Status</h2><div class="body">
+    <div id="msg" class="dim">idle</div>
+    <div class="bar"><i id="prog"></i></div>
+    <div class="kv" id="kv"></div>
+  </div></div>
+
+  <div class="panel"><h2>Weights &middot; save and use</h2><div class="body">
+    <div class="btns" style="margin-top:0"><button class="go" id="save">SAVE WEIGHTS</button><button id="apply">Apply best to robot</button></div>
+    <div id="saved" class="note"></div>
+    <div class="sub">Load a saved table (keep learning from it)</div>
+    <div class="form" style="grid-template-columns:1fr 70px"><select id="files"></select><button id="load" style="padding:4px">Load</button></div>
+    <div class="sub">Make it permanent</div>
+    <button id="tuning" style="width:100%">Write best gait into tuning.json</button>
+    <div class="note">"Apply" sets the numbers on the robot now (lost when the app restarts). "Write" edits tuning.json on this PC; run <b>python tools\unoq.py deploy</b> to put it on the board.</div>
+  </div></div>
+</div>
+
+<div class="col">
+  <div class="panel"><h2>Q table &middot; Q[state][action]</h2><div class="body">
+    <canvas id="qt" width="880" height="400"></canvas>
+    <div id="readout"></div>
+    <div class="note">Rows = what the last try looked like (yaw drift &times; rocking). Columns = the change the robot tried next. Green = that change led to a better score, red = worse. Amber outline = the best action it has found for that row; the arrow marks the state it is in now; the blue outline is the cell the last try updated. Small numbers = how many times it tried it.</div>
+  </div></div>
+
+  <div class="panel"><h2>Rules it has learned</h2><div class="body"><div id="rules" class="dim">nothing yet</div></div></div>
+
+  <div class="charts">
+    <div class="panel"><h2>Gait numbers</h2><div class="body"><canvas id="c1" width="520" height="220" style="width:100%"></canvas></div></div>
+    <div class="panel"><h2>Score &middot; explore rate</h2><div class="body"><canvas id="c2" width="520" height="220" style="width:100%"></canvas></div></div>
+    <div class="panel"><h2>Drift and rocking</h2><div class="body"><canvas id="c3" width="520" height="220" style="width:100%"></canvas></div></div>
+  </div>
+
+  <div class="panel"><h2>Tries</h2><div class="body tablewrap"><table id="log"></table></div></div>
+</div>
+</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+(function(){const c=$("stars"),x=c.getContext("2d");let st=[];
+  function size(){c.width=innerWidth;c.height=innerHeight;st=Array.from({length:110},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.2+.2,s:Math.random()*.15+.02}));}
+  function draw(){x.clearRect(0,0,c.width,c.height);x.fillStyle="#9fb4c8";for(const s of st){s.x-=s.s;if(s.x<0)s.x=c.width;x.globalAlpha=.4+s.r/2;x.fillRect(s.x,s.y,s.r,s.r);}requestAnimationFrame(draw);}
+  addEventListener("resize",size);size();draw();})();
+
+let S=null,lastNow=0,formFilled=false;
+const KEYS=["trials","steps","radius","max_push","qstep","alpha","gamma","eps_start","eps_decay"];
+
+/* ---------- talking to the server ---------- */
+async function post(path,body){try{const r=await fetch("/api/q/"+path,{method:"POST",body:JSON.stringify(body||{})});return await r.json();}catch(e){return {ok:false,error:"cannot reach the local server"};}}
+function say(text,cls){const m=$("msg");m.textContent=text;m.className=cls||"";}
+async function load(){
+  try{S=await (await fetch("/api/q/state")).json();}catch(e){say("cannot reach the local server","err");return;}
+  if(S.error){say(S.error,"err");return;}
+  lastNow=S.now;fillForm();render();loadFiles();
+}
+function fillForm(force){
+  if(formFilled&&!force)return;formFilled=true;
+  const p=S.params;$("kind").value=p.kind;$("mode").value=p.mode;KEYS.forEach(k=>$(k).value=p[k]);
+  const st=p.start||(S.tuning_start||{})[p.kind]||{};["reach","push","trim_l","trim_r"].forEach(k=>$("s_"+k).value=st[k]??"");
+}
+$("kind").onchange=()=>{const st=(S.tuning_start||{})[$("kind").value]||{};["reach","push","trim_l","trim_r"].forEach(k=>$("s_"+k).value=st[k]??"");};
+async function loadFiles(){const r=await (await fetch("/api/q/files")).json();$("files").innerHTML=r.files.slice().reverse().map(f=>`<option>${esc(f)}</option>`).join("")||"<option value=''>no saved tables yet</option>";}
+
+$("start").onclick=async()=>{
+  const mode=$("mode").value;
+  if(mode==="robot"&&!confirm("The robot will walk by itself for many tries.\n\nIs it on the floor with clear space ahead and behind, and is your hand near the servo battery?\nIs the IMU level set?"))return;
+  const body={kind:$("kind").value,mode};KEYS.forEach(k=>body[k]=+$(k).value);
+  body.start={};["reach","push","trim_l","trim_r"].forEach(k=>body.start[k]=+$("s_"+k).value);
+  const r=await post("start",body);if(!r.ok)say(r.error||"could not start","err");
+};
+$("stop").onclick=async()=>{await post("stop");try{await fetch("/send",{method:"POST",body:JSON.stringify({text:"stop"})});}catch(e){}};
+addEventListener("keydown",e=>{if(e.key==="Escape"&&S&&S.running)$("stop").click();});
+$("resume").onclick=()=>post("resume");
+$("reset").onclick=async()=>{if(S&&S.history.length&&!confirm("Throw away the table and the history? (Save the weights first if you want to keep them.)"))return;const r=await post("reset");if(!r.ok)say(r.error,"err");};
+$("save").onclick=async()=>{const r=await post("save");if(!r.ok){say(r.error||"could not save","err");return;}
+  $("saved").innerHTML=`Saved <b>${esc(r.file)}</b> in tools/qtables/ &middot; <a href="/api/q/file?name=${encodeURIComponent(r.file)}" style="color:var(--amber)">download</a>`;loadFiles();};
+$("apply").onclick=async()=>{const r=await post("apply");say(r.ok?"Best gait sent to the robot (until the app restarts).":(r.error||"could not apply"),r.ok?"":"err");};
+$("tuning").onclick=async()=>{if(!confirm("Write the best gait into tuning.json on this PC?"))return;const r=await post("tuning");say(r.ok?"Written to tuning.json. Run: python tools\\unoq.py deploy":(r.error||"failed"),r.ok?"":"err");};
+$("load").onclick=async()=>{const n=$("files").value;if(!n)return;const r=await post("load",{name:n});if(!r.ok)say(r.error,"err");else{formFilled=false;}};
+
+/* ---------- live events ---------- */
+function onEvent(e){
+  let d;try{d=JSON.parse(e.text);}catch(x){return;}
+  if(e.t<=lastNow-0.5||!S)return;                          // older than the snapshot we already have: ignore (history replay)
+  if(d.snapshot){S=d.snapshot;lastNow=Math.max(lastNow,e.t);if(d.type==="loaded"||d.type==="reset")formFilled=false;fillForm(true);render();if(d.type==="finished")loadFiles();return;}
+  if(d.type==="try"){
+    if(!S.history.length||d.item.t>S.history[S.history.length-1].t||d.item.t===0&&!S.history.length)S.history.push(d.item);
+    S.Q=d.Q;S.visits=d.visits;S.state=d.state;S.action=d.action;S.eps=d.eps;S.best=d.best;S.tries=d.tries;render();}
+}
+
+/* ---------- drawing ---------- */
+function qcolor(v,sc){const t=Math.max(-1,Math.min(1,v/sc));return t>=0?`rgb(${Math.round(18+20*t)},${Math.round(24+170*t)},${Math.round(28+80*t)})`:`rgb(${Math.round(24+190*-t)},${Math.round(24+30*-t)},${Math.round(28+30*-t)})`;}
+let CELLS=[];
+function drawTable(){
+  const c=$("qt"),x=c.getContext("2d"),Q=S.Q,V=S.visits,rows=S.states.length,cols=S.actions.length,left=160,top=44,cw=(c.width-left-6)/cols,ch=(c.height-top-6)/rows;
+  x.clearRect(0,0,c.width,c.height);CELLS=[];x.font="11px monospace";x.textBaseline="middle";
+  const lastItem=S.history.length?S.history[S.history.length-1]:null;
+  let sc=5;Q.forEach(r=>r.forEach(v=>sc=Math.max(sc,Math.abs(v))));
+  S.actions.forEach((a,j)=>{x.fillStyle=(S.action===j)?"#ffb454":"#6f7d8c";x.textAlign="center";x.fillText(a,left+(j+.5)*cw,top/2);});
+  S.states.forEach((name,i)=>{
+    const cur=S.state===i;x.textAlign="left";x.fillStyle=cur?"#ffb454":"#c9d3dd";x.fillText((cur?"▶ ":"  ")+name,6,top+(i+.5)*ch);
+    const tried=[...Array(cols).keys()].filter(j=>V[i][j]),top1=tried.length?tried.reduce((a,b)=>Q[i][a]>=Q[i][b]?a:b):-1;
+    for(let j=0;j<cols;j++){
+      const px=left+j*cw,py=top+i*ch;x.fillStyle=V[i][j]?qcolor(Q[i][j],sc):"#0a0d12";x.fillRect(px,py,cw-2,ch-2);
+      if(lastItem&&lastItem.action===j&&lastItem.state===i){x.strokeStyle="#7fd6ff";x.lineWidth=2;x.strokeRect(px+1,py+1,cw-4,ch-4);}
+      if(j===top1){x.strokeStyle="#ffb454";x.lineWidth=2;x.strokeRect(px+1,py+1,cw-4,ch-4);}
+      x.textAlign="center";
+      if(V[i][j]){x.fillStyle="#e8eef5";x.font="13px monospace";x.fillText(Q[i][j].toFixed(1),px+cw/2,py+ch/2-5);x.font="9px monospace";x.fillStyle="#9aa8b6";x.fillText("n="+V[i][j],px+cw/2,py+ch/2+10);x.font="11px monospace";}
+      else{x.fillStyle="#2b3440";x.fillText("·",px+cw/2,py+ch/2);}
+      CELLS.push({x:px,y:py,w:cw,h:ch,text:`state "${name}" + ${S.actions[j]}: Q = ${Q[i][j].toFixed(2)}, tried ${V[i][j]} time${V[i][j]===1?"":"s"}`});
+    }
+  });
+}
+$("qt").onmousemove=ev=>{const c=$("qt"),r=c.getBoundingClientRect(),px=(ev.clientX-r.left)*c.width/r.width,py=(ev.clientY-r.top)*c.height/r.height;
+  const h=CELLS.find(h=>px>=h.x&&px<h.x+h.w&&py>=h.y&&py<h.y+h.h);$("readout").textContent=h?h.text:"";};
+
+function lineChart(cv,series,o){
+  o=o||{};const w=Math.max(260,Math.round(cv.clientWidth||520));if(cv.width!==w)cv.width=w;cv.height=220;   // draw at the size it is shown, so the text stays readable
+  const x=cv.getContext("2d"),W=cv.width,H=cv.height,L=40,R=10,T=14,B=26;x.clearRect(0,0,W,H);x.font="11px monospace";
+  const n=Math.max(2,...series.map(s=>s.data.length));let lo=o.ymin??Infinity,hi=o.ymax??-Infinity;
+  if(o.ymin==null||o.ymax==null)series.forEach(s=>s.data.forEach(v=>{if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v);}}));
+  if(!isFinite(lo)){lo=0;hi=1;}if(hi-lo<1e-6){hi=lo+1;}const pad=(hi-lo)*.08;if(o.ymin==null)lo-=pad;if(o.ymax==null)hi+=pad;
+  const X=i=>L+(W-L-R)*i/(n-1),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
+  x.strokeStyle="#1b2330";x.fillStyle="#6f7d8c";x.textAlign="right";
+  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,y=Y(v);x.beginPath();x.moveTo(L,y);x.lineTo(W-R,y);x.stroke();x.fillText(v.toFixed(Math.abs(hi-lo)<5?1:0),L-4,y+3);}
+  x.textAlign="center";for(let k=0;k<=4;k++){const i=Math.round((n-1)*k/4);x.fillText(i,X(i),H-B+14);}
+  if(o.hline!=null){x.strokeStyle="#ff5c5c";x.setLineDash([4,3]);x.beginPath();x.moveTo(L,Y(o.hline));x.lineTo(W-R,Y(o.hline));x.stroke();x.setLineDash([]);}
+  series.forEach(s=>{x.strokeStyle=s.color;x.fillStyle=s.color;x.lineWidth=s.dots?1:2;x.setLineDash(s.dashed?[5,4]:[]);x.beginPath();let on=false;
+    s.data.forEach((v,i)=>{if(v==null){on=false;return;}if(!on){x.moveTo(X(i),Y(v));on=true;}else x.lineTo(X(i),Y(v));});if(!s.dots)x.stroke();x.setLineDash([]);
+    if(s.dots)s.data.forEach((v,i)=>{if(v!=null){x.fillRect(X(i)-2,Y(v)-2,4,4);}});});
+  let lx=L+6;series.forEach(s=>{x.fillStyle=s.color;x.fillRect(lx,H-9,8,3);x.fillStyle="#9aa8b6";x.textAlign="left";x.fillText(s.label,lx+11,H-5);lx+=s.label.length*6+30;});
+}
+function charts(){
+  const h=S.history;
+  lineChart($("c1"),[{label:"reach",color:"#ffb454",data:h.map(i=>i.params.reach)},{label:"push",color:"#7fd6ff",data:h.map(i=>i.params.push)},
+    {label:"trim L",color:"#6ee7a0",data:h.map(i=>i.params.trim_l)},{label:"trim R",color:"#d99bff",data:h.map(i=>i.params.trim_r)}]);
+  let best=-Infinity;const bestLine=h.map(i=>{if(i.outcome==="ok")best=Math.max(best,i.score);return isFinite(best)?best:null;});
+  lineChart($("c2"),[{label:"score",color:"#ffb454",dots:true,data:h.map(i=>i.outcome==="ok"?i.score:null)},{label:"best so far",color:"#6ee7a0",data:bestLine}]);
+  lineChart($("c3"),[{label:"yaw per step",color:"#7fd6ff",data:h.map(i=>i.yaw_step)},{label:"peak tilt",color:"#ffb454",data:h.map(i=>Math.max(i.pitch,i.roll))}],{hline:10});
+}
+function render(){
+  if(!S)return;
+  const p=S.params,run=S.running;
+  $("start").disabled=run;$("stop").disabled=!run;$("resume").disabled=!S.waiting;$("reset").disabled=run;$("load").disabled=run;
+  ["kind","mode",...KEYS].forEach(k=>$(k).disabled=run);["reach","push","trim_l","trim_r"].forEach(k=>$("s_"+k).disabled=run);
+  const msg=S.message||"idle";say(msg,/^error|falls already/.test(msg)?"err":(S.waiting?"wait":""));
+  $("prog").style.width=(S.target?Math.min(100,100*S.tries/S.target):(S.tries?100:0))+"%";
+  const last=S.history[S.history.length-1],st=S.state!=null?S.states[S.state]:"-";
+  $("kv").innerHTML=[["tries done",S.tries],["state now",st],["last action",S.action!=null?S.actions[S.action]:"-"],["explore rate",(S.eps*100).toFixed(0)+"%"],
+    ["best gait",S.best?`reach ${S.best.params.reach} push ${S.best.params.push} trims ${S.best.params.trim_l}/${S.best.params.trim_r}`:"-"],
+    ["best score",S.best?S.best.score.toFixed(1):"-"],["last result",last?`${last.outcome}, yaw ${last.yaw_step}/step, tilt ${Math.max(last.pitch,last.roll)}°`:"-"]]
+    .map(([k,v])=>`<span class="dim">${k}</span><b>${esc(v)}</b>`).join("");
+  drawTable();charts();
+  const rules=[];S.states.forEach((name,i)=>{const t=[...Array(S.actions.length).keys()].filter(j=>S.visits[i][j]);if(t.length){const j=t.reduce((a,b)=>S.Q[i][a]>=S.Q[i][b]?a:b);
+    rules.push(`<div>when <b>${esc(name)}</b> &rarr; <b>${esc(S.actions[j])}</b> <span class="dim">(Q ${S.Q[i][j].toFixed(1)}, tried ${S.visits[i][j]}×)</span></div>`);}});
+  $("rules").innerHTML=rules.join("")||"nothing yet";$("rules").className=rules.length?"":"dim";
+  const rows=S.history.slice(-14).reverse().map(i=>`<tr class="${i.outcome!=="ok"?"fell":""} ${i.explored?"ex":""}"><td>${i.t}</td><td>${i.state!=null?esc(S.states[i.state]):""} &rarr; ${i.next_state!=null?esc(S.states[i.next_state]):""}</td><td>${i.action==null?"start":esc(S.actions[i.action])+(i.explored?" (explore)":"")}</td><td>${i.params.reach}/${i.params.push}/${i.params.trim_l}/${i.params.trim_r}</td><td>${i.yaw_step}</td><td>${Math.max(i.pitch,i.roll)}</td><td>${i.score}</td><td>${i.reward}</td></tr>`).join("");
+  $("log").innerHTML=`<tr><th>#</th><th>state</th><th>action</th><th>reach/push/trimL/trimR</th><th>yaw/step</th><th>tilt</th><th>score</th><th>reward</th></tr>`+rows;
+}
+
+const es=new EventSource("/events");
+es.onopen=()=>{$("pConn").textContent="server: connected";};
+es.onerror=()=>{$("pConn").textContent="server: lost";};
+es.onmessage=m=>{const e=JSON.parse(m.data);if(e.kind==="qlearn")onEvent(e);};
+load();
+</script>
+</body></html>

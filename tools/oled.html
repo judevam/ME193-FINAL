@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CLARS OLED Studio</title>
+<style>
+:root{--bg:#07090c;--metal1:#1b2027;--metal2:#12161b;--edge:#2e3640;--edge2:#434e5b;--text:#c9d3dd;--dim:#6f7d8c;
+  --amber:#ffb454;--amber2:#c27f1e;--ice:#7fd6ff;--ok:#6ee7a0;--bad:#ff5c5c;--mono:"Cascadia Mono","Consolas","SF Mono",Menlo,monospace}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:13px/1.45 var(--mono)}
+#stars{position:fixed;inset:0;z-index:0;opacity:.45}
+.wrap{position:relative;z-index:1;max-width:1500px;margin:0 auto;padding:14px 16px 28px}
+header{display:flex;align-items:center;gap:18px;padding:10px 16px;margin-bottom:14px;border:1px solid var(--edge);
+  background:linear-gradient(180deg,var(--metal1),var(--metal2));border-radius:3px;position:relative}
+header:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--amber)}
+h1{margin:0;font-size:20px;letter-spacing:.34em;font-weight:600;color:#e8eef5}
+h1 small{display:block;font-size:10px;letter-spacing:.3em;color:var(--dim);font-weight:400}
+.spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:3px 10px;border:1px solid var(--edge2);border-radius:2px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);text-decoration:none}
+a.pill:hover{color:var(--amber);border-color:var(--amber)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;align-items:start}
+@media(max-width:1100px){.grid{grid-template-columns:1fr}}
+.panel{border:1px solid var(--edge);border-radius:3px;background:linear-gradient(180deg,var(--metal1),var(--metal2));margin-bottom:14px}
+.panel h2{margin:0;padding:8px 14px;font-size:10px;letter-spacing:.32em;text-transform:uppercase;color:var(--amber);border-bottom:1px solid var(--edge);font-weight:500}
+.body{padding:12px 14px}
+.dim{color:var(--dim)} .note{font-size:11px;color:var(--dim);margin-top:8px}
+button{font:inherit;color:var(--text);background:linear-gradient(180deg,#252c35,#191e25);border:1px solid var(--edge2);border-radius:2px;padding:5px 10px;cursor:pointer;letter-spacing:.05em}
+button:hover:not(:disabled){border-color:var(--amber);color:var(--amber)}
+button.on{border-color:var(--amber);color:var(--amber);background:#2a2216}
+button.go{background:linear-gradient(180deg,var(--amber),var(--amber2));color:#1a1100;border-color:var(--amber);font-weight:700}
+button.go:hover:not(:disabled){color:#000;background:var(--amber)}
+input,select,textarea{font:inherit;color:#e8eef5;background:#05070a;border:1px solid var(--edge2);border-radius:2px;padding:4px 6px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--amber)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.sub{font-size:9px;letter-spacing:.28em;color:var(--dim);text-transform:uppercase;margin:12px 0 6px}
+.sub:first-child{margin-top:0}
+.btns{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.btns.two{grid-template-columns:repeat(2,1fr)}
+#stage{position:relative;width:100%;max-width:768px;aspect-ratio:2/1;border:1px solid var(--edge2);background:#02060a}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
+#grid{pointer-events:none}
+#msg{min-height:20px;font-size:12px;color:var(--ice);word-break:break-word}
+#msg.err{color:var(--bad)}
+.saved{display:flex;flex-wrap:wrap;gap:6px}
+.saved span{display:inline-flex;border:1px solid var(--edge2)}
+.saved span button{border:0;background:none}
+.saved span button+button{border-left:1px solid var(--edge2);color:var(--dim)}
+textarea{width:100%;height:70px;resize:vertical}
+code{color:var(--amber)}
+label.tg{display:inline-flex;align-items:center;gap:6px;color:var(--dim);cursor:pointer}
+</style></head>
+<body>
+<canvas id="stars"></canvas>
+<div class="wrap">
+<header>
+  <div><h1>C.L.A.R.S.<small>OLED STUDIO &middot; FACES, SCENES AND DRAWINGS FOR THE SCREEN</small></h1></div>
+  <div class="spacer"></div>
+  <a class="pill" href="/">&larr; mission control</a>
+  <span class="pill" id="pConn">server</span>
+</header>
+
+<div class="grid">
+<div>
+  <div class="panel"><h2>Pixel editor &middot; 128 &times; 64</h2><div class="body">
+    <div class="row" id="tools"></div>
+    <div class="row">
+      <label class="dim">brush <select id="brush"><option>1</option><option>2</option><option>3</option></select></label>
+      <button id="clear">clear</button><button id="invert">invert</button><button id="flipH">flip &harr;</button><button id="flipV">flip &varr;</button>
+      <button id="undo">undo</button><button id="redo">redo</button>
+      <label class="tg"><input type="checkbox" id="gridOn"> grid</label>
+    </div>
+    <div id="stage"><canvas id="pix" width="128" height="64"></canvas><canvas id="grid" width="768" height="384"></canvas></div>
+    <div class="row" id="textrow" style="display:none"><span class="dim">text:</span><input id="txt" value="CLARS" size="14" maxlength="24">
+      <select id="txtsize"><option value="9">small</option><option value="14" selected>medium</option><option value="22">large</option><option value="34">huge</option></select>
+      <span class="dim">then click the picture where it should go</span></div>
+    <div class="row">
+      <span class="dim">import a photo:</span><input type="file" id="file" accept="image/*">
+      <label class="dim">threshold <input type="range" id="thr" min="40" max="220" value="128" style="width:90px"></label>
+      <label class="tg"><input type="checkbox" id="dither" checked> dither</label><label class="tg"><input type="checkbox" id="inv"> invert</label>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <label class="dim">show for <input id="secs" type="number" value="10" min="1" max="120" style="width:60px"> s</label>
+      <button class="go" id="show">SHOW ON THE OLED</button>
+      <span class="spacer"></span>
+      <input id="name" placeholder="name (a-z, 0-9)" size="14" maxlength="12"><button id="save">Save picture</button>
+    </div>
+    <div id="msg" class="dim">Draw with the mouse. White pixels are lit. "Show" sends the picture to the robot over MQTT.</div>
+    <div class="sub">Saved pictures (click to edit, x to delete)</div>
+    <div class="saved" id="saved"><span class="dim">none yet</span></div>
+    <div class="note">Saving writes <code>app/me193-walker/python/oled_art.json</code>. Run <code>python tools\unoq.py deploy</code> to put it on the board: after that the model can show it ("draw <i>name</i>") and so can the buttons here.</div>
+  </div></div>
+</div>
+
+<div>
+  <div class="panel"><h2>Faces</h2><div class="body">
+    <div class="btns" id="faces"></div>
+    <div class="row"><label class="dim">stay <select id="faceSecs"><option value="-1">default</option><option value="5">5 s</option><option value="20">20 s</option><option value="0">until changed</option></select></label></div>
+    <div class="note">The face is always on. New moods go back to idle on their own. The robot also uses them itself: picked up = surprised, shaken = dizzy, tipped = sad, and it falls asleep after 3 quiet minutes.</div>
+  </div></div>
+  <div class="panel"><h2>Scenes</h2><div class="body">
+    <div class="btns two" id="scenes"></div>
+    <div class="row"><label class="dim">for <input id="sceneSecs" type="number" value="15" min="1" max="120" style="width:60px"> s</label><button id="sceneOff">back to the face</button></div>
+    <div class="note">Scenes animate while the legs are still and freeze while it walks.</div>
+  </div></div>
+  <div class="panel"><h2>Pictures</h2><div class="body">
+    <div class="sub">Built in</div><div class="btns" id="builtin"></div>
+    <div class="sub">Yours</div><div class="btns" id="mine"><span class="dim">none yet</span></div>
+  </div></div>
+  <div class="panel"><h2>Drawing program</h2><div class="body">
+    <textarea id="prog" spellcheck="false">C 40 32 14; C 88 32 14; R 20 52 88 4; t 30 12 2 HELLO</textarea>
+    <div class="row"><button id="runProg">Run</button><span class="note" style="margin:0">ops separated by ;</span></div>
+    <div class="note"><code>p x y</code> pixel &middot; <code>l x0 y0 x1 y1</code> line &middot; <code>r x y w h</code> frame &middot; <code>R</code> filled &middot; <code>o</code>/<code>O</code> rounded (+ radius) &middot; <code>c x y r</code> circle &middot; <code>C</code> disc &middot; <code>e</code>/<code>E</code> ellipse &middot; <code>T</code> triangle &middot; <code>k 0</code> erase colour &middot; <code>t x y size text</code> (size 1-3). This is what the model's pictures are made of.</div>
+  </div></div>
+</div>
+</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const W = 128, H = 64;
+(function(){const c=$("stars"),x=c.getContext("2d");let st=[];
+  function size(){c.width=innerWidth;c.height=innerHeight;st=Array.from({length:110},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.2+.2,s:Math.random()*.15+.02}));}
+  function draw(){x.clearRect(0,0,c.width,c.height);x.fillStyle="#9fb4c8";for(const s of st){s.x-=s.s;if(s.x<0)s.x=c.width;x.globalAlpha=.4+s.r/2;x.fillRect(s.x,s.y,s.r,s.r);}requestAnimationFrame(draw);}
+  addEventListener("resize",size);size();draw();})();
+
+/* ---------------- talking to the robot ---------------- */
+function say(text,err){const m=$("msg");m.textContent=text;m.className=err?"err":"dim";}
+async function send(text){
+  try{const r=await (await fetch("/send",{method:"POST",body:JSON.stringify({text})})).json();
+    if(!r.ok){say(r.error||"could not send (broker offline?)",true);return false;}return true;}
+  catch(e){say("cannot reach the local server",true);return false;}
+}
+const es=new EventSource("/events");
+es.onopen=()=>{$("pConn").textContent="server: connected";};
+es.onerror=()=>{$("pConn").textContent="server: lost";};
+let waiting=0;
+es.onmessage=m=>{const e=JSON.parse(m.data);if(e.kind==="reply"&&Date.now()-waiting<8000&&/^(Face|Scene|Drawing|Picture|I don't have|That|Back to|Usage)/.test(e.text)){say("Robot: "+e.text,/^(I don't|That is|That draw|Usage)/.test(e.text));waiting=0;}};
+function cmd(text){waiting=Date.now();send(text);}
+
+/* ---------------- the pixel picture ---------------- */
+let px=new Uint8Array(W*H),undo=[],redo=[],tool="pen",drag=null,base=null;
+const pix=$("pix"),pctx=pix.getContext("2d"),img=pctx.createImageData(W,H);
+function render(){const d=img.data;for(let i=0;i<W*H;i++){const on=px[i];d[i*4]=on?127:2;d[i*4+1]=on?214:6;d[i*4+2]=on?255:10;d[i*4+3]=255;}pctx.putImageData(img,0,0);}
+function snapshot(){undo.push(px.slice());if(undo.length>60)undo.shift();redo=[];}
+function set(x,y,v){if(x>=0&&y>=0&&x<W&&y<H)px[y*W+x]=v;}
+function dot(x,y,v){const b=+$("brush").value,o=Math.floor(b/2);for(let j=0;j<b;j++)for(let i=0;i<b;i++)set(x-o+i,y-o+j,v);}
+function line(x0,y0,x1,y1,v,plot){const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let e=dx+dy;
+  for(;;){plot(x0,y0,v);if(x0===x1&&y0===y1)break;const e2=2*e;if(e2>=dy){e+=dy;x0+=sx;}if(e2<=dx){e+=dx;y0+=sy;}}}
+function rect(a,b,filled){const x0=Math.min(a.x,b.x),x1=Math.max(a.x,b.x),y0=Math.min(a.y,b.y),y1=Math.max(a.y,b.y);
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(filled||x===x0||x===x1||y===y0||y===y1)dot(x,y,1);}
+function circle(a,b,filled){const r=Math.round(Math.hypot(b.x-a.x,b.y-a.y));
+  for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++){const d=Math.hypot(x,y);if(filled?d<=r+.3:Math.abs(d-r)<.7)dot(a.x+x,a.y+y,1);}}
+function pos(ev){const r=pix.getBoundingClientRect();return {x:Math.max(0,Math.min(W-1,Math.floor((ev.clientX-r.left)/r.width*W))),y:Math.max(0,Math.min(H-1,Math.floor((ev.clientY-r.top)/r.height*H)))};}
+const TOOLS=[["pen","pen"],["eraser","eraser"],["line","line"],["rect","frame"],["box","box"],["circle","circle"],["disc","disc"],["text","text"]];
+$("tools").innerHTML=TOOLS.map(([k,l])=>`<button data-t="${k}" class="${k===tool?"on":""}">${l}</button>`).join("");
+$("tools").onclick=e=>{const t=e.target.dataset.t;if(!t)return;tool=t;[...$("tools").children].forEach(b=>b.classList.toggle("on",b.dataset.t===t));$("textrow").style.display=t==="text"?"":"none";};
+function stamp(p){ // text: draw with the browser, keep the pixels that are mostly dark
+  const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");x.fillStyle="#000";x.fillRect(0,0,W,H);
+  const size=+$("txtsize").value;x.fillStyle="#fff";x.font=`bold ${size}px "Courier New",monospace`;x.textBaseline="top";x.fillText($("txt").value,p.x,p.y);
+  const d=x.getImageData(0,0,W,H).data;for(let i=0;i<W*H;i++)if(d[i*4]>110)px[i]=1;
+}
+pix.addEventListener("pointerdown",ev=>{
+  pix.setPointerCapture(ev.pointerId);const p=pos(ev);snapshot();drag={start:p,last:p};base=px.slice();
+  if(tool==="pen"||tool==="eraser")dot(p.x,p.y,tool==="pen"?1:0);
+  else if(tool==="text"){stamp(p);drag=null;}
+  render();
+});
+pix.addEventListener("pointermove",ev=>{
+  if(!drag)return;const p=pos(ev);
+  if(tool==="pen"||tool==="eraser"){line(drag.last.x,drag.last.y,p.x,p.y,tool==="pen"?1:0,dot);drag.last=p;}
+  else{px.set(base);const s=drag.start;
+    if(tool==="line")line(s.x,s.y,p.x,p.y,1,dot);else if(tool==="rect")rect(s,p,false);else if(tool==="box")rect(s,p,true);
+    else if(tool==="circle")circle(s,p,false);else if(tool==="disc")circle(s,p,true);}
+  render();
+});
+addEventListener("pointerup",()=>{drag=null;});
+$("undo").onclick=()=>{if(undo.length){redo.push(px.slice());px=undo.pop();render();}};
+$("redo").onclick=()=>{if(redo.length){undo.push(px.slice());px=redo.pop();render();}};
+$("clear").onclick=()=>{snapshot();px.fill(0);render();};
+$("invert").onclick=()=>{snapshot();px=px.map(v=>1-v);render();};
+$("flipH").onclick=()=>{snapshot();const n=new Uint8Array(W*H);for(let y=0;y<H;y++)for(let x=0;x<W;x++)n[y*W+x]=px[y*W+W-1-x];px=n;render();};
+$("flipV").onclick=()=>{snapshot();const n=new Uint8Array(W*H);for(let y=0;y<H;y++)for(let x=0;x<W;x++)n[y*W+x]=px[(H-1-y)*W+x];px=n;render();};
+addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="z"&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();$("undo").click();}});
+function drawGrid(){const g=$("grid"),x=g.getContext("2d");x.clearRect(0,0,g.width,g.height);if(!$("gridOn").checked)return;
+  x.strokeStyle="rgba(127,214,255,.13)";x.lineWidth=1;for(let i=0;i<=W;i+=8){x.beginPath();x.moveTo(i*6+.5,0);x.lineTo(i*6+.5,g.height);x.stroke();}
+  for(let j=0;j<=H;j+=8){x.beginPath();x.moveTo(0,j*6+.5);x.lineTo(g.width,j*6+.5);x.stroke();}}
+$("gridOn").onchange=drawGrid;
+
+/* photos -> pixels */
+$("file").onchange=ev=>{
+  const f=ev.target.files[0];if(!f)return;const url=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{
+    const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");x.fillStyle="#000";x.fillRect(0,0,W,H);
+    const s=Math.min(W/im.width,H/im.height),w=im.width*s,h=im.height*s;x.drawImage(im,(W-w)/2,(H-h)/2,w,h);URL.revokeObjectURL(url);
+    window._photo=x.getImageData(0,0,W,H);applyPhoto();};
+  im.src=url;
+};
+function applyPhoto(){
+  if(!window._photo)return;snapshot();const d=window._photo.data,g=new Float32Array(W*H),thr=+$("thr").value;
+  for(let i=0;i<W*H;i++)g[i]=0.3*d[i*4]+0.59*d[i*4+1]+0.11*d[i*4+2];
+  const out=new Uint8Array(W*H),inv=$("inv").checked;
+  if($("dither").checked){for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,o=g[i],n=o<thr?0:255,err=o-n;out[i]=n?1:0;
+    if(x+1<W)g[i+1]+=err*7/16;if(y+1<H){if(x>0)g[i+W-1]+=err*3/16;g[i+W]+=err*5/16;if(x+1<W)g[i+W+1]+=err*1/16;}}}
+  else for(let i=0;i<W*H;i++)out[i]=g[i]>=thr?1:0;
+  px=inv?out.map(v=>1-v):out;render();
+}
+["thr","dither","inv"].forEach(k=>$(k).onchange=applyPhoto);$("thr").oninput=applyPhoto;
+
+/* ---------------- picture <-> hex (the sketch's XBM layout: 16 bytes a row, leftmost pixel = lowest bit) ---------------- */
+function toHex(){let s="";for(let y=0;y<H;y++)for(let bx=0;bx<W/8;bx++){let v=0;for(let b=0;b<8;b++)if(px[y*W+bx*8+b])v|=1<<b;s+=v.toString(16).padStart(2,"0");}return s;}
+function fromHex(h){const n=new Uint8Array(W*H);for(let y=0;y<H;y++)for(let bx=0;bx<W/8;bx++){const v=parseInt(h.substr((y*16+bx)*2,2),16);for(let b=0;b<8;b++)n[y*W+bx*8+b]=(v>>b)&1;}return n;}
+
+$("show").onclick=async()=>{
+  const secs=Math.max(1,Math.min(120,+$("secs").value||10));waiting=Date.now();
+  if(await send(`oled bitmap ${secs} ${toHex()}`))say("Sent. The robot will show it for "+secs+" s.");
+};
+$("save").onclick=async()=>{
+  const name=$("name").value.trim().toLowerCase();
+  try{const r=await (await fetch("/api/oled/art/save",{method:"POST",body:JSON.stringify({name,hex:toHex()})})).json();
+    if(!r.ok){say(r.error,true);return;}say(`Saved '${name}'. Deploy to put it on the board.`);drawLists(r);}
+  catch(e){say("cannot reach the local server",true);}
+};
+let ART={builtin:[],faces:[],scenes:[],saved:{}};
+async function loadArt(){try{ART=await (await fetch("/api/oled/art")).json();}catch(e){}drawLists(ART);}
+function drawLists(a){
+  ART=a;
+  $("faces").innerHTML=a.faces.map(f=>`<button data-f="${f}">${f}</button>`).join("");
+  $("scenes").innerHTML=a.scenes.map(f=>`<button data-s="${f}">${f}</button>`).join("");
+  $("builtin").innerHTML=a.builtin.map(f=>`<button data-d="${f}">${f}</button>`).join("");
+  const names=Object.keys(a.saved);
+  $("mine").innerHTML=names.length?names.map(f=>`<button data-d="${f}">${f}</button>`).join(""):'<span class="dim">none yet</span>';
+  $("saved").innerHTML=names.length?names.map(n=>`<span><button data-load="${n}">${n}</button><button data-del="${n}" title="delete">x</button></span>`).join(""):'<span class="dim">none yet</span>';
+}
+document.addEventListener("click",async e=>{
+  const t=e.target;
+  if(t.dataset.f)cmd(`oled mood ${t.dataset.f} ${$("faceSecs").value}`);
+  else if(t.dataset.s)cmd(`oled scene ${t.dataset.s} ${+$("sceneSecs").value||15}`);
+  else if(t.dataset.d)cmd(`oled draw ${t.dataset.d} 10`);
+  else if(t.dataset.load){snapshot();px=fromHex(ART.saved[t.dataset.load].hex);$("name").value=t.dataset.load;render();say(`Loaded '${t.dataset.load}' into the editor.`);}
+  else if(t.dataset.del){if(!confirm(`Delete the saved picture '${t.dataset.del}'?`))return;
+    const r=await (await fetch("/api/oled/art/delete",{method:"POST",body:JSON.stringify({name:t.dataset.del})})).json();if(r.ok)drawLists(r);else say(r.error,true);}
+});
+$("sceneOff").onclick=()=>cmd("oled off");
+$("runProg").onclick=()=>cmd(`oled prog 10 ${$("prog").value.replace(/\s+/g," ").trim()}`);
+
+render();drawGrid();loadArt();
+// start with something to look at: a smiley
+px=(()=>{const n=new Uint8Array(W*H);const p=(x,y)=>{if(x>=0&&y>=0&&x<W&&y<H)n[y*W+x]=1;};
+  for(let a=0;a<360;a+=1){p(Math.round(64+28*Math.cos(a*Math.PI/180)),Math.round(32+28*Math.sin(a*Math.PI/180)));}
+  for(let y=-4;y<=4;y++)for(let x=-4;x<=4;x++)if(x*x+y*y<=16){p(52+x,24+y);p(76+x,24+y);}
+  for(let x=-20;x<=20;x++){const y=Math.round(10+(-0.02)*x*x+0.8*0)+30;p(64+x,y+4);}return n;})();render();
+</script>
+</body></html>

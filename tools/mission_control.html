@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CLARS Mission Control</title>
+<style>
+:root{
+  --bg:#07090c; --metal1:#1b2027; --metal2:#12161b; --edge:#2e3640; --edge2:#434e5b;
+  --text:#c9d3dd; --dim:#6f7d8c; --amber:#ffb454; --amber2:#c27f1e; --ice:#7fd6ff; --ok:#6ee7a0; --bad:#ff5c5c;
+  --mono:"Cascadia Mono","Consolas","SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:13px/1.45 var(--mono);overflow-x:hidden}
+#stars{position:fixed;inset:0;z-index:0;opacity:.55}
+.wrap{position:relative;z-index:1;max-width:1500px;margin:0 auto;padding:14px 16px 28px}
+header{display:flex;align-items:center;gap:18px;padding:10px 16px;margin-bottom:14px;border:1px solid var(--edge);
+  background:linear-gradient(180deg,var(--metal1),var(--metal2));border-radius:3px;position:relative}
+header:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--amber)}
+h1{margin:0;font-size:20px;letter-spacing:.34em;font-weight:600;color:#e8eef5}
+h1 small{display:block;font-size:10px;letter-spacing:.3em;color:var(--dim);font-weight:400}
+.spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:3px 10px;border:1px solid var(--edge2);border-radius:2px;
+  font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim)}
+.on .dot{background:var(--ok);box-shadow:0 0 8px var(--ok)} .on{color:var(--ok)}
+.warn .dot{background:var(--amber);box-shadow:0 0 8px var(--amber)} .warn{color:var(--amber)}
+.err .dot{background:var(--bad);box-shadow:0 0 8px var(--bad)} .err{color:var(--bad)}
+#clock{font-size:18px;letter-spacing:.12em;color:var(--ice)}
+#clock small{display:block;font-size:9px;letter-spacing:.3em;color:var(--dim)}
+
+.grid{display:grid;gap:14px;grid-template-columns:330px 1fr 360px;align-items:start}
+@media(max-width:1150px){.grid{grid-template-columns:1fr 1fr}.col-c{grid-column:1/-1;order:-1}}
+@media(max-width:720px){.grid{grid-template-columns:1fr}}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.panel{border:1px solid var(--edge);border-radius:3px;background:linear-gradient(180deg,var(--metal1),var(--metal2));position:relative}
+.panel:after{content:"";position:absolute;right:6px;top:6px;width:6px;height:6px;border-radius:50%;background:var(--edge2)}
+.panel h2{margin:0;padding:8px 14px;font-size:10px;letter-spacing:.32em;text-transform:uppercase;color:var(--amber);
+  border-bottom:1px solid var(--edge);font-weight:500}
+.body{padding:12px 14px}
+.dim{color:var(--dim)}
+
+/* status face */
+#face{display:block;margin:0 auto;width:100%;max-width:250px;image-rendering:pixelated;border:1px solid var(--edge2);background:#020304;border-radius:2px}
+#state{margin-top:10px;text-align:center;font-size:22px;letter-spacing:.3em;color:var(--amber);text-transform:uppercase}
+#substate{text-align:center;color:var(--dim);font-size:11px;min-height:16px;word-break:break-word}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;justify-content:center}
+.chip{padding:2px 9px;border:1px solid var(--amber2);color:var(--amber);border-radius:2px;font-size:11px}
+.chip.done{border-color:var(--ok);color:var(--ok)}
+
+/* gauges */
+.row{display:flex;gap:12px;align-items:center;justify-content:space-around;flex-wrap:wrap}
+.servo{width:62px;text-align:center}
+.servo .bar{position:relative;height:96px;width:14px;margin:0 auto;border:1px solid var(--edge2);background:#05070a}
+.servo .fill{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(0deg,var(--amber2),var(--amber));transition:height .3s}
+.servo .val{font-size:15px;color:#e8eef5;margin-top:5px}
+.servo .nm{font-size:9px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px}
+.kv b{color:#e8eef5;font-weight:500;text-align:right}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stat div{border:1px solid var(--edge);padding:7px 2px;background:#080b0f}
+.stat strong{display:block;font-size:20px;color:var(--ice);font-weight:500}
+.stat span{font-size:9px;letter-spacing:.2em;color:var(--dim);text-transform:uppercase}
+
+/* buttons / input */
+button{font:inherit;color:var(--text);background:linear-gradient(180deg,#252c35,#191e25);border:1px solid var(--edge2);border-radius:2px;
+  padding:6px 10px;cursor:pointer;letter-spacing:.06em}
+button:hover{border-color:var(--amber);color:var(--amber)}
+button:active{transform:translateY(1px)}
+.btns{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+.btns.three{grid-template-columns:repeat(3,1fr)}
+#stop{width:100%;padding:16px;font-size:20px;letter-spacing:.5em;font-weight:700;color:#fff;border:1px solid #ff8a8a;
+  background:linear-gradient(180deg,#b3202a,#7d141b);box-shadow:0 0 18px rgba(255,60,60,.25)}
+#stop:hover{color:#fff;background:linear-gradient(180deg,#d62a36,#941a22)}
+.cmdline{display:flex;gap:8px}
+input[type=text]{flex:1;min-width:0;font:inherit;color:#e8eef5;background:#05070a;border:1px solid var(--edge2);border-radius:2px;padding:9px 11px}
+input[type=text]:focus{outline:none;border-color:var(--amber);box-shadow:0 0 0 1px var(--amber2)}
+.send{background:linear-gradient(180deg,var(--amber),var(--amber2));color:#1a1100;border-color:var(--amber);font-weight:700}
+.send:hover{color:#000;background:var(--amber)}
+.note{font-size:11px;color:var(--dim);margin-top:8px}
+.sub{font-size:9px;letter-spacing:.28em;color:var(--dim);text-transform:uppercase;margin:12px 0 6px}
+.sub:first-child{margin-top:0}
+label.tg{display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--dim)}
+
+/* log */
+#log{height:420px;overflow-y:auto;padding:8px 12px;background:#05070a;font-size:12px}
+.ln{padding:2px 0;border-bottom:1px dashed #131820;word-break:break-word}
+.ln .ts{color:var(--dim);margin-right:8px}
+.ln.cmd .who{color:var(--ice)} .ln.reply .who{color:var(--amber)} .ln.status{color:#8a99a9} .ln.status .who{color:var(--dim)}
+.ln.bad .msg{color:var(--bad)} .ln.good .msg{color:var(--ok)}
+.who{display:inline-block;width:62px;letter-spacing:.1em;font-size:10px;text-transform:uppercase}
+.logbar{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--edge)}
+
+/* dials */
+.dial{margin:8px 0}
+.dial .lab{display:flex;justify-content:space-between;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim)}
+.dial .lab b{color:var(--amber);font-weight:500}
+input[type=range]{width:100%;accent-color:var(--amber)}
+svg text{font-family:var(--mono)}
+
+/* safety firewall */
+.fw{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;font-size:12px}
+.fw .k{color:var(--dim);font-size:9px;letter-spacing:.24em;text-transform:uppercase;padding-top:3px}
+.fw .v{background:#05070a;border:1px solid var(--edge);padding:4px 8px;min-height:24px;word-break:break-word}
+.fw .v.mono-raw{color:var(--amber)}
+.verdict{display:inline-block;padding:2px 12px;border:1px solid;letter-spacing:.2em;font-size:11px;font-weight:700}
+.verdict.ALLOWED{color:var(--ok);border-color:var(--ok)} .verdict.CHANGED{color:var(--amber);border-color:var(--amber)}
+.verdict.REFUSED{color:var(--ice);border-color:var(--ice)} .verdict.BLOCKED,.verdict.REJECTED{color:var(--bad);border-color:var(--bad)}
+.verdict.CODE{color:var(--dim);border-color:var(--dim)}
+.fwcount{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:10px;text-align:center}
+.fwcount div{border:1px solid var(--edge);background:#080b0f;padding:5px 2px}
+.fwcount strong{display:block;font-size:16px;font-weight:500;color:var(--ice)} .fwcount span{font-size:8px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
+.fwcount .bad strong{color:var(--bad)}
+@media(max-width:560px){.fw{grid-template-columns:1fr}.fwcount{grid-template-columns:repeat(3,1fr)}}
+
+/* voice */
+button.live{background:linear-gradient(180deg,#b3202a,#7d141b);color:#fff;border-color:#ff8a8a;animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 14px rgba(255,60,60,.6)}}
+.voice{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:10px;font-size:11px;color:var(--dim)}
+.voice select{font:inherit;color:var(--text);background:#05070a;border:1px solid var(--edge2);padding:3px 6px;max-width:190px}
+.voice input[type=range]{width:90px}
+</style></head>
+<body>
+<canvas id="stars"></canvas>
+<div class="wrap">
+<header>
+  <div><h1>C.L.A.R.S.<small>WALKER MISSION CONTROL &middot; ME193</small></h1></div>
+  <div class="spacer"></div>
+  <a class="pill" href="/oled" target="_blank" title="Faces, scenes and drawings for the OLED" style="text-decoration:none">oled studio</a>
+  <a class="pill" href="/qlearn" target="_blank" title="Teach the walker to walk with a Q table" style="text-decoration:none">q-learning</a>
+  <a class="pill" href="/neural" target="_blank" title="Token probabilities and the model's weights" style="text-decoration:none">neural view</a>
+  <span class="pill" id="pBroker"><i class="dot"></i><span>broker</span></span>
+  <span class="pill" id="pRobot"><i class="dot"></i><span>robot</span></span>
+  <div id="clock">00:00:00<small>MISSION ELAPSED</small></div>
+</header>
+
+<div class="grid">
+<!-- LEFT: status + telemetry -->
+<div class="col">
+  <div class="panel"><h2>Robot status</h2><div class="body">
+    <canvas id="face" width="128" height="64"></canvas>
+    <div id="state">OFFLINE</div>
+    <div id="substate">waiting for a message from the robot</div>
+    <div class="chips" id="plan"></div>
+  </div></div>
+
+  <div class="panel"><h2>Servos</h2><div class="body">
+    <div class="row" id="servos"></div>
+    <div class="note" id="servoNote">No reading yet. Turn on the telemetry link, or press <b>Servo angles</b>. (Needs SERVO_TEST on the robot.)</div>
+  </div></div>
+
+  <div class="panel"><h2>Attitude &amp; heading</h2><div class="body">
+    <div class="row">
+      <svg id="horizon" width="130" height="130" viewBox="-65 -65 130 130">
+        <defs><clipPath id="hc"><circle r="58"/></clipPath></defs>
+        <g clip-path="url(#hc)"><g id="hz"><rect x="-120" y="-120" width="240" height="120" fill="#12303f"/><rect x="-120" y="0" width="240" height="120" fill="#3a2a12"/>
+          <line x1="-120" x2="120" y1="0" y2="0" stroke="#c9d3dd" stroke-width="1.5"/>
+          <g stroke="#6f7d8c" stroke-width="1"><line x1="-14" x2="14" y1="-20" y2="-20"/><line x1="-8" x2="8" y1="-10" y2="-10"/><line x1="-8" x2="8" y1="10" y2="10"/><line x1="-14" x2="14" y1="20" y2="20"/></g></g></g>
+        <circle r="58" fill="none" stroke="#434e5b" stroke-width="2"/>
+        <path d="M-22 0h14M8 0h14M0 -3v6" stroke="#ffb454" stroke-width="2.5" fill="none"/>
+      </svg>
+      <svg id="compass" width="130" height="130" viewBox="-65 -65 130 130">
+        <circle r="58" fill="#05070a" stroke="#434e5b" stroke-width="2"/>
+        <g id="cm" fill="#6f7d8c" font-size="10" text-anchor="middle">
+          <text y="-44">N</text><text x="46" y="4">E</text><text y="52">S</text><text x="-46" y="4">W</text>
+          <g stroke="#434e5b"><line y1="-58" y2="-52"/><line y1="58" y2="52"/><line x1="58" x2="52"/><line x1="-58" x2="-52"/></g></g>
+        <path id="needle" d="M0 -40L6 6L0 0L-6 6Z" fill="#ffb454"/>
+      </svg>
+    </div>
+    <div class="kv" style="margin-top:10px"><span class="dim">pitch</span><b id="vPitch">--</b><span class="dim">roll</span><b id="vRoll">--</b><span class="dim">yaw (gyro)</span><b id="vYaw">--</b></div>
+    <div class="note" id="imuNote">No IMU reading yet. The IMU is not wired in yet; this fills in once it is.</div>
+  </div></div>
+</div>
+
+<!-- CENTER: command + log -->
+<div class="col col-c">
+  <div class="panel"><h2>Command uplink</h2><div class="body">
+    <div class="cmdline"><input type="text" id="cmd" placeholder="Talk to the robot, e.g. walk forward 3 steps" autocomplete="off" maxlength="300"><button id="mic" title="Speak a command (Chrome or Edge)">MIC</button><button class="send" id="sendBtn">TRANSMIT</button></div>
+    <div class="voice">
+      <label class="tg"><input type="checkbox" id="voiceSend" checked> send when I stop talking</label>
+      <label class="tg"><input type="checkbox" id="speakOn"> speak replies</label>
+      <select id="voicePick" title="Voice for spoken replies"></select>
+      <label class="tg">pitch <input type="range" id="vPitch2" min="0.1" max="2" step="0.1" value="0.6"></label>
+      <label class="tg">speed <input type="range" id="vRate" min="0.6" max="1.5" step="0.05" value="0.95"></label>
+    </div>
+    <div class="note">Natural language goes through the on-board LLM (can take a few seconds, up to a minute after power-on). &uarr;/&darr; recalls earlier commands.</div>
+  </div></div>
+
+  <div class="panel"><h2>Safety firewall &middot; model proposes, code disposes</h2><div class="body">
+    <div class="fw" id="fw"></div>
+    <div class="fwcount" id="fwc"></div>
+    <div class="note">Every command passes three gates: checks in code before the model, the model's own line, and the validator after it. The robot only runs what comes out of the last gate.</div>
+  </div></div>
+
+  <div class="panel"><h2>Comm log</h2>
+    <div class="logbar">
+      <label class="tg"><input type="checkbox" id="showStatus" checked> status chatter</label>
+      <span class="spacer"></span>
+      <button id="clearLog">clear</button><button id="saveLog">save .txt</button>
+    </div>
+    <div id="log"></div>
+  </div>
+</div>
+
+<!-- RIGHT: controls + stats -->
+<div class="col">
+  <div class="panel"><h2>Emergency</h2><div class="body">
+    <button id="stop">STOP</button>
+    <div class="note">Sends <b>stop</b>. The robot handles it before the language model, so it works even while it is thinking.</div>
+  </div></div>
+
+  <div class="panel"><h2>Quick commands</h2><div class="body">
+    <div class="sub">Through the LLM</div>
+    <div class="btns">
+      <button data-c="walk forward 1 step">Walk &times;1</button><button data-c="walk forward 3 steps">Walk &times;3</button>
+      <button data-c="walk backward 2 steps">Back &times;2</button><button data-c="show hi on the display">Show "hi"</button>
+      <button data-c="turn left 2 steps">Left &times;2</button><button data-c="turn right 2 steps">Right &times;2</button>
+      <button data-c="what is your tilt">Report tilt</button><button data-c="what is your yaw">Report yaw</button>
+    </div>
+    <div class="sub">Plans, memory and routines</div>
+    <div class="btns">
+      <button data-c="turn left 90 degrees">Turn left 90&deg;</button><button data-c="turn right 45 degrees">Turn right 45&deg;</button>
+      <button data-c="walk in a square">Walk a square</button><button data-c="do a little dance">Little dance</button>
+      <button data-c="do that again">Again</button><button data-c="undo that">Undo</button>
+      <button data-c="remember this direction as door">Mark "door"</button><button data-c="face the door">Face "door"</button>
+      <button data-c="how are you feeling">How are you?</button><button data-c="who are you">Who are you?</button>
+    </div>
+    <div class="sub">Direct (skip the LLM, needs SERVO_TEST)</div>
+    <div class="btns">
+      <button data-c="servo where">Servo angles</button><button data-c="gait imu">IMU reading</button><button data-c="imu level" data-confirm="Is the robot standing upright in its normal pose and holding still? This sets what the IMU counts as level.">IMU: set level</button>
+      <button data-c="gait get">Gait numbers</button><button data-c="move list">Saved moves</button>
+      <button data-c="gait run fwd 1">Gait fwd &times;1</button><button data-c="gait run back 1">Gait back &times;1</button>
+      <button data-c="i2c scan">I2C scan</button><button data-c="servo off">Limp (servos off)</button>
+    </div>
+  </div></div>
+
+  <div class="panel"><h2>Telemetry link</h2><div class="body">
+    <label class="tg"><input type="checkbox" id="auto"> poll servos + IMU every <input type="text" id="autoSec" value="6" style="flex:none;width:44px;padding:3px 6px"> s (only while idle)</label>
+    <div class="note">Off by default so it never competes with your commands. Polling chatter is hidden from the log.</div>
+  </div></div>
+
+  <div class="panel"><h2>Session</h2><div class="body">
+    <div class="stat"><div><strong id="sCmd">0</strong><span>commands</span></div><div><strong id="sRef">0</strong><span>refusals</span></div><div><strong id="sLat">--</strong><span>avg reply s</span></div></div>
+    <svg id="lat" width="100%" height="70" viewBox="0 0 300 70" preserveAspectRatio="none" style="margin-top:10px;background:#05070a;border:1px solid var(--edge)"></svg>
+    <div class="note">Bars: seconds from command to reply, latest on the right.</div>
+  </div></div>
+
+  <div class="panel"><h2>Personality dials</h2><div class="body">
+    <div class="dial"><div class="lab"><span>Humor</span><b id="dH">75%</b></div><input type="range" id="humor" min="0" max="100" value="75"></div>
+    <div class="dial"><div class="lab"><span>Honesty</span><b id="dHo">90%</b></div><input type="range" id="honesty" min="0" max="100" value="90"></div>
+    <div class="note">Release a slider to send it to the robot (it answers instantly, no LLM). Also works by typing "humor 50".</div>
+  </div></div>
+</div>
+</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const S = {state:"offline", sub:"", lastHeard:0, broker:"connecting", cmds:0, refusals:0, lats:[], cmdAt:0, quietUntil:0,
+           face:"idle", mission:Date.now(), hist:[], hIdx:0, lines:[]};
+const QUIET = ["servo where","gait imu"];
+
+/* ---------- background stars ---------- */
+(function(){const c=$("stars"),x=c.getContext("2d");let st=[];
+  function size(){c.width=innerWidth;c.height=innerHeight;st=Array.from({length:140},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.2+.2,s:Math.random()*.15+.02}));}
+  function draw(){x.clearRect(0,0,c.width,c.height);x.fillStyle="#9fb4c8";for(const s of st){s.x-=s.s;if(s.x<0)s.x=c.width;x.globalAlpha=.4+s.r/2;x.fillRect(s.x,s.y,s.r,s.r);}requestAnimationFrame(draw);}
+  addEventListener("resize",size);size();draw();})();
+
+/* ---------- face (mimics the OLED: 128x64) ---------- */
+const fc = $("face"), fx = fc.getContext("2d");
+function drawFace(t){
+  fx.fillStyle="#000";fx.fillRect(0,0,128,64);fx.fillStyle="#7fd6ff";
+  const f=S.face, blink=(t%4000)<130;
+  function eye(cx,h){fx.fillRect(cx-14,32-h/2,28,Math.max(2,h));}
+  if(f==="think"){const k=Math.floor(t/250)%4;eye(38,22);eye(90,22);
+    fx.fillStyle="#000";fx.fillRect(38-14+(k%2?10:0),22,10,20);fx.fillRect(90-14+(k%2?10:0),22,10,20);
+    fx.fillStyle="#7fd6ff";for(let i=0;i<3;i++){fx.globalAlpha=(k>i)?1:.2;fx.fillRect(50+i*12,54,6,4);}fx.globalAlpha=1;}
+  else if(f==="happy"){eye(38,4);eye(90,4);fx.fillRect(48,46,32,3);fx.fillRect(44,43,5,3);fx.fillRect(79,43,5,3);}
+  else if(f==="refuse"){fx.fillRect(24,26,28,6);fx.fillRect(76,26,28,6);fx.fillRect(48,48,32,3);}
+  else if(f==="walk"){const o=Math.round(Math.sin(t/180)*5);eye(38+o,26);eye(90+o,26);fx.fillRect(52+o,50,24,3);}
+  else if(f==="off"){fx.fillStyle="#1b2a33";fx.fillRect(24,31,28,2);fx.fillRect(76,31,28,2);}
+  else{eye(38,blink?3:26);eye(90,blink?3:26);fx.fillRect(52,50,24,3);}
+  requestAnimationFrame(drawFace);
+}
+requestAnimationFrame(drawFace);
+
+/* ---------- helpers ---------- */
+const hms = ms => {const s=Math.floor(ms/1000);return [s/3600|0,(s/60)%60|0,s%60].map(n=>String(n).padStart(2,"0")).join(":");};
+const tstr = t => new Date(t*1000).toLocaleTimeString([], {hour12:false});
+setInterval(()=>{ $("clock").firstChild.nodeValue = hms(Date.now()-S.mission); updateRobotPill(); }, 500);
+
+function setPill(id, cls, text){const p=$(id);p.className="pill "+cls;p.lastElementChild.textContent=text;}
+function updateRobotPill(){
+  if(!S.lastHeard){setPill("pRobot","","robot: no signal");return;}
+  const age=(Date.now()/1000)-S.lastHeard;
+  setPill("pRobot", age<60?"on":"warn", age<60?"robot: online":"robot: quiet "+Math.floor(age)+"s");
+}
+function setState(state, sub){
+  S.state=state; if(sub!==undefined) S.sub=sub;
+  $("state").textContent=state; $("substate").textContent=S.sub;
+}
+function chips(items, done){
+  const p=$("plan");p.innerHTML="";
+  items.forEach(t=>{const c=document.createElement("span");c.className="chip"+(done?" done":"");c.textContent=t;p.appendChild(c);});
+}
+
+/* ---------- log ---------- */
+function addLine(kind, text, t, cls){
+  S.lines.push(`${tstr(t)}  ${kind.toUpperCase().padEnd(6)} ${text}`);
+  const d=document.createElement("div");d.className="ln "+kind+(cls?" "+cls:"");
+  d.innerHTML=`<span class="ts">${tstr(t)}</span><span class="who">${{cmd:"you",reply:"robot",status:"status",sys:"system"}[kind]||kind}</span><span class="msg"></span>`;
+  d.querySelector(".msg").textContent=text;
+  if(kind==="status"&&!$("showStatus").checked)d.style.display="none";
+  const L=$("log"),stick=L.scrollTop+L.clientHeight>=L.scrollHeight-30;
+  L.appendChild(d);while(L.children.length>500)L.removeChild(L.firstChild);
+  if(stick)L.scrollTop=L.scrollHeight;
+}
+$("showStatus").onchange=()=>{document.querySelectorAll(".ln.status").forEach(n=>n.style.display=$("showStatus").checked?"":"none");};
+$("clearLog").onclick=()=>{$("log").innerHTML="";S.lines=[];};
+$("saveLog").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([S.lines.join("\n")],{type:"text/plain"}));a.download="clars-log.txt";a.click();};
+
+/* ---------- servo gauges ---------- */
+const SERVO_NAMES=["swing L","lift L","lift R","swing R"];
+$("servos").innerHTML=SERVO_NAMES.map((n,i)=>`<div class="servo"><div class="nm">${i}</div><div class="bar"><div class="fill" id="sf${i}" style="height:0"></div></div><div class="val" id="sv${i}">--</div><div class="nm">${n}</div></div>`).join("");
+function setServos(vals){
+  vals.forEach((v,i)=>{const on=v!=="off";$("sv"+i).textContent=on?v+"°":"limp";$("sf"+i).style.height=on?Math.max(0,Math.min(100,v/180*100))+"%":"0";});
+  $("servoNote").textContent=vals.every(v=>v==="off")?"All servos are limp (off).":"Angles as the sketch reports them, 0–180°.";
+}
+function setAttitude(p, r, y){
+  if(p!=null){$("vPitch").textContent=p.toFixed(1)+"°";$("vRoll").textContent=r.toFixed(1)+"°";
+    $("hz").setAttribute("transform",`rotate(${-r}) translate(0 ${Math.max(-40,Math.min(40,p))})`);}
+  if(y!=null){$("vYaw").textContent=y.toFixed(1)+"°";$("needle").setAttribute("transform",`rotate(${y})`);}
+  $("imuNote").textContent="Pitch/roll from the accelerometer, yaw from the gyro (drifts slowly).";
+}
+
+/* ---------- session stats ---------- */
+function drawLat(){
+  const s=$("lat"),n=S.lats.slice(-30),mx=Math.max(5,...n);
+  s.innerHTML=n.map((v,i)=>{const h=v/mx*62,w=300/30;return `<rect x="${i*w+1}" y="${68-h}" width="${w-2}" height="${h}" fill="#ffb454" opacity=".85"/>`;}).join("");
+  $("sLat").textContent=n.length?(n.reduce((a,b)=>a+b,0)/n.length).toFixed(1):"--";
+  $("sCmd").textContent=S.cmds;$("sRef").textContent=S.refusals;
+}
+
+/* ---------- event handling ---------- */
+const isRefusal = t => /^(I can't|I can only|I won't|My body can't|Sorry, I could not|Calibration commands are turned off|Servo test commands are turned off)/.test(t);
+function handleStatus(text, t){
+  const m=text.toLowerCase();
+  if(m==="idle"){setState("IDLE","");S.face=S.face==="happy"||S.face==="refuse"?S.face:"idle";setTimeout(()=>{if(S.state==="IDLE")S.face="idle";},3500);}
+  else if(m.startsWith("received:")){setState("RECEIVED",text.slice(9).trim());chips([]);}
+  else if(m==="thinking"){setState("THINKING","working out a safe plan");S.face="think";}
+  else if(m.startsWith("plan:")){
+    try{const p=JSON.parse(text.slice(5));chips(p.map(([k,a])=>k+(a.steps?" ×"+a.steps:a.text?` "${a.text}"`:a.reason?" ("+a.reason+")":"")));}catch(e){}
+    setState("PLAN READY","validated by the skills layer");}
+  else if(/^(walk|back|left|right) \d+ steps/.test(m)){setState("MOVING",text);S.face="walk";}
+  else if(m.startsWith("showing")){setState("DISPLAYING",text);S.face="idle";}
+  else if(m.startsWith("stop")){setState("STOPPED","stop requested");S.face="refuse";}
+  else if(m.startsWith("fell")){setState("FELL OVER","servos turned off");S.face="off";}
+  else if(m.startsWith("warming up")){setState("WARMING UP","loading the language model");S.face="think";}
+  else if(m.startsWith("model ready")){setState("IDLE",text);S.face="idle";}
+  else if(m.startsWith("error")||m.startsWith("warm-up failed")){setState("ERROR",text);S.face="refuse";}
+  else if(m.startsWith("servo test")||m.startsWith("servo")){setState("CALIBRATING",text);}
+}
+function handleReply(text, t){
+  syncDials(text);
+  if(/^Servo angles/.test(text)){const v=text.split(":").pop().split(",").map(s=>s.trim());if(v.length===4){setServos(v.map(x=>x==="off"?"off":+x));}}
+  let m=text.match(/IMU working: yaw ([-\d.]+), pitch ([-\d.]+), roll ([-\d.]+)/);
+  if(m)setAttitude(+m[2],+m[3],+m[1]);
+  m=text.match(/pitch ([-\d.]+) degrees, roll ([-\d.]+)/); if(m&&/tilt/.test(text))setAttitude(+m[1],+m[2],null);
+  m=text.match(/My yaw is ([-\d.]+)/); if(m)setAttitude(null,null,+m[1]);
+  if(S.cmdAt){S.lats.push(t-S.cmdAt);S.cmdAt=0;}
+  if(text==="I am done"){S.face="happy";setState("DONE","I am done");chips([],true);}
+  else if(isRefusal(text)){S.face="refuse";S.refusals++;setState("REFUSED",text);}
+  drawLat();
+}
+function onEvent(e){
+  fwEvent(e);
+  if(e.kind==="broker"){
+    S.broker=e.text;setPill("pBroker",e.text.startsWith("online")?"on":(e.text==="offline"?"err":"warn"),"broker: "+e.text);return;}
+  const quietCmd = e.kind==="cmd" && $("auto").checked && QUIET.includes(e.text.toLowerCase());
+  const quietRep = e.kind==="reply" && S.quietUntil>e.t && (/^Servo angles|^IMU (not )?working|^Servo test commands are turned off|^Calibration commands/.test(e.text));
+  if(e.kind!=="cmd") S.lastHeard=e.t;
+  if(e.kind==="cmd"){ if(!quietCmd){S.cmds++;S.cmdAt=e.t;addLine("cmd",e.text,e.t);drawLat();} else S.quietUntil=e.t+20; return; }
+  if(e.kind==="reply"){ handleReply(e.text,e.t); if(!quietRep) speak(e.text); if(!quietRep) addLine("reply",e.text,e.t,e.text==="I am done"?"good":(isRefusal(e.text)?"bad":"")); return; }
+  if(e.kind==="status"){
+    const q=S.quietUntil>e.t && (e.text==="idle"||e.text.startsWith("received: servo where")||e.text.startsWith("received: gait imu"));
+    handleStatus(e.text,e.t); if(!q) addLine("status",e.text,e.t,/^(error|fell)/.test(e.text)?"bad":"");
+  }
+}
+const es=new EventSource("/events");
+es.onmessage=m=>onEvent(JSON.parse(m.data));
+es.onerror=()=>{setPill("pBroker","err","server: lost");};
+
+/* ---------- sending ---------- */
+async function transmit(text){
+  text=text.trim();if(!text)return;
+  try{const r=await fetch("/send",{method:"POST",body:JSON.stringify({text})});
+    if(!(await r.json()).ok)addLine("sys","could not send (broker offline?)",Date.now()/1000,"bad");}
+  catch(e){addLine("sys","could not reach the local server",Date.now()/1000,"bad");}
+}
+function submit(){const t=$("cmd").value;if(!t.trim())return;S.hist.push(t);S.hIdx=S.hist.length;$("cmd").value="";transmit(t);}
+$("sendBtn").onclick=submit;
+$("cmd").addEventListener("keydown",e=>{
+  if(e.key==="Enter")submit();
+  else if(e.key==="ArrowUp"&&S.hist.length){S.hIdx=Math.max(0,S.hIdx-1);$("cmd").value=S.hist[S.hIdx];e.preventDefault();}
+  else if(e.key==="ArrowDown"&&S.hist.length){S.hIdx=Math.min(S.hist.length,S.hIdx+1);$("cmd").value=S.hist[S.hIdx]||"";e.preventDefault();}
+});
+$("stop").onclick=()=>{try{speechSynthesis.cancel();}catch(e){} transmit("stop");};
+document.querySelectorAll("button[data-c]").forEach(b=>b.onclick=()=>{
+  const c=b.dataset.c;
+  if(c==="servo off"&&!confirm("Turn all servos off? The legs go limp and the robot may drop."))return;
+  if(b.dataset.confirm&&!confirm(b.dataset.confirm))return;
+  transmit(c);});
+addEventListener("keydown",e=>{if(e.key==="Escape")transmit("stop");});
+
+/* ---------- telemetry polling ---------- */
+let pollTimer=null;
+function poll(){
+  if(S.state==="IDLE"||S.state==="DONE"||S.state==="OFFLINE"){S.quietUntil=Date.now()/1000+20;transmit("servo where");setTimeout(()=>transmit("gait imu"),1500);}
+}
+function resetPoll(){clearInterval(pollTimer);if($("auto").checked){const s=Math.max(3,+$("autoSec").value||6);pollTimer=setInterval(poll,s*1000);poll();}}
+$("auto").onchange=resetPoll;$("autoSec").onchange=resetPoll;
+
+/* ---------- dials (preview) ---------- */
+for(const [id,lab,word] of [["humor","dH","humor"],["honesty","dHo","honesty"]]){
+  $(id).oninput=()=>$(lab).textContent=$(id).value+"%";
+  $(id).onchange=()=>transmit(word+" "+$(id).value);
+}
+function syncDials(text){   // the robot's own replies keep the sliders honest
+  let m=text.match(/Humor setting: (\d+) percent\. Honesty setting: (\d+) percent/);
+  if(m){$("humor").value=m[1];$("honesty").value=m[2];}
+  m=text.match(/^(Humor|Honesty) set to (\d+) percent/);
+  if(m)$(m[1].toLowerCase()).value=m[2];
+  $("dH").textContent=$("humor").value+"%";$("dHo").textContent=$("honesty").value+"%";
+}
+
+/* ---------- safety firewall: what you said -> what the model wrote -> what the checker did -> what runs ---------- */
+const FW={rec:null,counts:{allowed:0,changed:0,refused:0,blocked:0,rejected:0,code:0}};
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+function planText(p){return p.map(([k,a])=>k+(a.steps?" ×"+a.steps:a.deg?` ${a.dir} ${a.deg}°`:a.text?` "${a.text}"`:a.reason?" ("+a.reason+")":a.name?" "+a.name:"")).join("  →  ");}
+function fwEvent(e){
+  if(e.kind==="cmd"){
+    if($("auto").checked&&QUIET.includes(e.text.toLowerCase()))return;
+    FW.rec={cmd:e.text,raw:null,notes:[],plan:null,verdict:null};fwRender();return;}
+  const r=FW.rec,t=e.text;
+  if(e.kind!=="status"||!r)return;
+  if(t.startsWith("raw: ")) r.raw=t.slice(5);
+  else if(t.startsWith("guard: blocked before the model")){r.verdict="BLOCKED";FW.counts.blocked++;r.notes.push(t.slice(7));}
+  else if(t.startsWith("guard: rejected")){r.verdict="REJECTED";FW.counts.rejected++;r.notes.push(t.slice(7));}
+  else if(t.startsWith("guard: ")) r.notes.push(t.slice(7));
+  else if(t.startsWith("plan: ")){
+    try{r.plan=JSON.parse(t.slice(6));}catch(x){}
+    if(!r.verdict){
+      const refused=r.plan&&r.plan.length&&r.plan[0][0]==="unsupported";
+      r.verdict=refused?"REFUSED":(r.notes.length?"CHANGED":"ALLOWED");
+      FW.counts[{REFUSED:"refused",CHANGED:"changed",ALLOWED:"allowed"}[r.verdict]]++;}
+  } else if(t==="idle"&&r.raw===null&&!r.verdict){r.verdict="CODE";FW.counts.code++;}
+  fwRender();
+}
+function fwRender(){
+  const r=FW.rec;
+  $("fw").innerHTML=!r?'<span class="k">waiting</span><span class="v dim">Send a command to see it pass the gates.</span>':
+    `<span class="k">You said</span><span class="v">${esc(r.cmd)}</span>
+     <span class="k">Model wrote</span><span class="v mono-raw">${r.raw===null?(r.verdict==="CODE"?'<span class="dim">answered in code, no model needed</span>':'<span class="dim">waiting…</span>'):esc(r.raw)}</span>
+     <span class="k">Checker</span><span class="v">${r.notes.length?r.notes.map(esc).join("<br>"):'<span class="dim">no changes</span>'}</span>
+     <span class="k">Robot runs</span><span class="v">${r.plan?esc(planText(r.plan)):'<span class="dim">nothing</span>'}</span>
+     <span class="k">Verdict</span><span class="v">${r.verdict?`<span class="verdict ${r.verdict}">${{CODE:"ANSWERED IN CODE"}[r.verdict]||r.verdict}</span>`:'<span class="dim">…</span>'}</span>`;
+  const c=FW.counts;
+  $("fwc").innerHTML=[["allowed","allowed",0],["changed","changed",0],["refused","model said no",0],["blocked","blocked pre-model",1],["rejected","rejected after",1],["code","answered in code",0]]
+    .map(([k,l,bad])=>`<div class="${bad&&c[k]?"bad":""}"><strong>${c[k]}</strong><span>${l}</span></div>`).join("");
+}
+
+/* ---------- voice: microphone in, spoken replies out (runs in the browser; Chrome or Edge for the microphone) ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let listener=null;
+$("mic").onclick=()=>{
+  if(!SR){addLine("sys","speech recognition is not available in this browser (try Chrome or Edge)",Date.now()/1000,"bad");return;}
+  if(listener){listener.stop();return;}
+  try{speechSynthesis.cancel();}catch(e){}
+  const rec=listener=new SR();rec.lang="en-US";rec.interimResults=true;rec.maxAlternatives=1;
+  rec.onstart=()=>{$("mic").classList.add("live");$("mic").textContent="LISTENING";};
+  rec.onresult=ev=>{let txt="",fin=false;for(const r of ev.results){txt+=r[0].transcript;if(r.isFinal)fin=true;}
+    $("cmd").value=txt;if(fin&&$("voiceSend").checked)submit();};
+  rec.onerror=ev=>addLine("sys","microphone: "+ev.error+(ev.error==="not-allowed"?" (allow the microphone for this page)":""),Date.now()/1000,"bad");
+  rec.onend=()=>{listener=null;$("mic").classList.remove("live");$("mic").textContent="MIC";};
+  rec.start();
+};
+function loadVoices(){
+  if(!window.speechSynthesis)return;
+  const sel=$("voicePick"),cur=sel.value;
+  sel.innerHTML=speechSynthesis.getVoices().map((v,i)=>`<option value="${i}">${esc(v.name)} (${esc(v.lang)})</option>`).join("");
+  if(cur)sel.value=cur;
+}
+if(window.speechSynthesis){loadVoices();speechSynthesis.onvoiceschanged=loadVoices;}
+function speak(text){
+  if(!$("speakOn").checked||!window.speechSynthesis||listener)return;     // never talk over the microphone
+  const u=new SpeechSynthesisUtterance(text),v=speechSynthesis.getVoices()[+$("voicePick").value];
+  if(v)u.voice=v;
+  u.pitch=+$("vPitch2").value;u.rate=+$("vRate").value;
+  speechSynthesis.speak(u);
+}
+$("speakOn").onchange=()=>{if($("speakOn").checked)speak("CLARS voice online.");else try{speechSynthesis.cancel();}catch(e){}};
+
+setPill("pBroker","warn","broker: connecting");setPill("pRobot","","robot: no signal");drawLat();fwRender();
+</script>
+</body></html>

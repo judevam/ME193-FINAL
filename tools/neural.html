@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CLARS Neural View</title>
+<style>
+:root{--bg:#07090c;--metal1:#1b2027;--metal2:#12161b;--edge:#2e3640;--edge2:#434e5b;--text:#c9d3dd;--dim:#6f7d8c;
+  --amber:#ffb454;--amber2:#c27f1e;--ice:#7fd6ff;--ok:#6ee7a0;--bad:#ff5c5c;--mono:"Cascadia Mono","Consolas","SF Mono",Menlo,monospace}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:13px/1.45 var(--mono)}
+#stars{position:fixed;inset:0;z-index:0;opacity:.45}
+.wrap{position:relative;z-index:1;max-width:1500px;margin:0 auto;padding:14px 16px 28px}
+header{display:flex;align-items:center;gap:18px;padding:10px 16px;margin-bottom:14px;border:1px solid var(--edge);
+  background:linear-gradient(180deg,var(--metal1),var(--metal2));border-radius:3px;position:relative}
+header:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--amber)}
+h1{margin:0;font-size:20px;letter-spacing:.34em;font-weight:600;color:#e8eef5}
+h1 small{display:block;font-size:10px;letter-spacing:.3em;color:var(--dim);font-weight:400}
+.spacer{flex:1}
+a.pill,.pill{display:inline-flex;align-items:center;gap:7px;padding:3px 10px;border:1px solid var(--edge2);border-radius:2px;font-size:11px;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--dim);text-decoration:none}
+a.pill:hover{color:var(--amber);border-color:var(--amber)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+@media(max-width:1000px){.grid{grid-template-columns:1fr}}
+.panel{border:1px solid var(--edge);border-radius:3px;background:linear-gradient(180deg,var(--metal1),var(--metal2));margin-bottom:14px}
+.panel h2{margin:0;padding:8px 14px;font-size:10px;letter-spacing:.32em;text-transform:uppercase;color:var(--amber);border-bottom:1px solid var(--edge);font-weight:500}
+.body{padding:12px 14px}
+.dim{color:var(--dim)} .note{font-size:11px;color:var(--dim);margin-top:8px}
+button{font:inherit;color:var(--text);background:linear-gradient(180deg,#252c35,#191e25);border:1px solid var(--edge2);border-radius:2px;padding:4px 10px;cursor:pointer;letter-spacing:.06em}
+button:hover{border-color:var(--amber);color:var(--amber)} button.on{border-color:var(--amber);color:var(--amber)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+/* token stream */
+#cmdline{font-size:15px;color:#e8eef5;word-break:break-word;min-height:22px}
+#status{font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--amber)}
+#strip{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0;min-height:86px}
+.tok{width:64px;border:1px solid var(--edge2);background:#080b0f;padding:4px 4px 0;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;height:84px;position:relative;overflow:hidden}
+.tok:hover,.tok.sel{border-color:var(--amber)}
+.tok .t{font-size:15px;color:#e8eef5;text-align:center;white-space:pre;overflow:hidden;text-overflow:ellipsis}
+.tok .p{font-size:9px;text-align:center;color:var(--dim)}
+.tok .bar{position:absolute;left:0;right:0;bottom:0;opacity:.35}
+.tok.agree .bar{background:var(--ok)} .tok.steer .bar{background:var(--amber)} .tok.force .bar{background:var(--bad)}
+.tok.force{border-color:#7a2e2e}
+#detail .cand{display:grid;grid-template-columns:110px 1fr 64px;gap:8px;align-items:center;margin:3px 0;font-size:12px}
+#detail .cand .name{white-space:pre;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+#detail .cand .meter{height:12px;background:#05070a;border:1px solid var(--edge)}
+#detail .cand .meter i{display:block;height:100%;background:var(--ice)}
+#detail .cand.chosen .name{color:var(--amber)} #detail .cand.chosen .meter i{background:var(--amber)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:10px;color:var(--dim);margin-top:6px}
+.legend b{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px;text-align:center}
+.sum div{border:1px solid var(--edge);background:#080b0f;padding:6px 2px}
+.sum strong{display:block;font-size:18px;font-weight:500;color:var(--ice)} .sum span{font-size:8px;letter-spacing:.18em;color:var(--dim);text-transform:uppercase}
+.hist-list{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+
+/* weights */
+canvas{display:block;image-rendering:pixelated;max-width:100%;border:1px solid var(--edge)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;font-size:12px}.kv b{color:#e8eef5;font-weight:500;text-align:right}
+#readout{min-height:18px;font-size:12px;color:var(--ice);margin-top:6px}
+.err{border:1px solid var(--amber2);padding:10px 12px;color:var(--amber);background:#17110a;word-break:break-word}
+.two{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start}
+@media(max-width:620px){.two{grid-template-columns:1fr}}
+</style></head>
+<body>
+<canvas id="stars"></canvas>
+<div class="wrap">
+<header>
+  <div><h1>C.L.A.R.S.<small>NEURAL VIEW &middot; WHAT THE MODEL WANTED VS. WHAT IT WAS ALLOWED TO SAY</small></h1></div>
+  <div class="spacer"></div>
+  <a class="pill" href="/">&larr; mission control</a>
+  <span class="pill" id="pConn">server</span>
+</header>
+
+<div class="grid">
+<div>
+  <div class="panel"><h2>Live token stream &middot; on-board model</h2><div class="body">
+    <div class="row"><span id="status">waiting for a command</span><span class="spacer"></span>
+      <span class="dim" style="font-size:11px">history</span><span class="hist-list" id="hist"></span></div>
+    <div id="cmdline" class="dim">Send a command from mission control (for example "walk forward 3 steps") and its tokens appear here as the model writes them.</div>
+    <div id="strip"></div>
+    <div class="legend"><span><b style="background:var(--ok)"></b>the model's own first choice</span><span><b style="background:var(--amber)"></b>grammar picked another token the model also liked</span><span><b style="background:var(--bad)"></b>grammar overruled the model (it gave this token under 1%)</span></div>
+    <div class="sum" id="sum"></div>
+  </div></div>
+  <div class="panel"><h2>Selected token</h2><div class="body"><div id="detail"><span class="dim">Click a token above.</span></div>
+    <div class="note">The bars are the model's own probabilities for its next token, taken <b>before</b> the output grammar is applied. The grammar only lets through tokens that fit the robot's command format, so a tall bar for something else (such as "Hello") shows the model wanting to chat while the grammar keeps it to a command.</div>
+  </div></div>
+</div>
+
+<div>
+  <div class="panel"><h2>Weights &middot; read from the model file</h2><div class="body">
+    <div id="winfo" class="dim">loading&hellip;</div>
+    <div class="row" style="margin-top:10px"><button id="tabKinds" class="on">layers &times; tensors</button><button id="tabHeads">attention heads</button><span class="spacer"></span><span class="dim" id="extras"></span></div>
+    <div style="margin-top:10px"><canvas id="ov" width="560" height="540" style="width:100%"></canvas></div>
+    <div id="readout"></div>
+    <div class="note">Colour = how large the weights are (RMS of a sample of rows), brighter is larger. Each column is scaled on its own. Click a cell to open that tensor. The weights are fixed while the robot runs; what changes is which of them the tokens above use.</div>
+  </div></div>
+  <div class="panel" id="tpanel" style="display:none"><h2 id="ttitle">Tensor</h2><div class="body">
+    <div class="two">
+      <div><canvas id="heat" width="288" height="288"></canvas><div class="note" style="margin-top:4px">magnitude map, click to zoom</div></div>
+      <div><div class="kv" id="tstats"></div><canvas id="hist2" width="300" height="110" style="margin-top:10px;width:100%"></canvas><div class="note" style="margin-top:4px">how the weight values are spread (red marks are the 4-sigma limits)</div></div>
+    </div>
+    <div class="two" style="margin-top:14px"><div><canvas id="zoom" width="240" height="240"></canvas></div><div><div class="kv" id="zinfo"></div><div id="zread" class="dim" style="margin-top:6px;font-size:12px">hover a square for its value</div><div class="note">Raw values: 24 &times; 24 individual weights decoded from the 4-bit file. Blue = negative, amber = positive.</div></div></div>
+  </div></div>
+</div>
+</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+
+/* ---------- stars ---------- */
+(function(){const c=$("stars"),x=c.getContext("2d");let st=[];
+  function size(){c.width=innerWidth;c.height=innerHeight;st=Array.from({length:120},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.2+.2,s:Math.random()*.15+.02}));}
+  function draw(){x.clearRect(0,0,c.width,c.height);x.fillStyle="#9fb4c8";for(const s of st){s.x-=s.s;if(s.x<0)s.x=c.width;x.globalAlpha=.4+s.r/2;x.fillRect(s.x,s.y,s.r,s.r);}requestAnimationFrame(draw);}
+  addEventListener("resize",size);size();draw();})();
+
+/* ---------- colours ---------- */
+const STOPS=[[5,7,10],[60,30,10],[194,127,30],[255,180,84],[255,246,225]];
+function seq(v){v=Math.max(0,Math.min(1,v));const f=v*(STOPS.length-1),i=Math.min(STOPS.length-2,Math.floor(f)),u=f-i;
+  return "rgb("+[0,1,2].map(k=>Math.round(STOPS[i][k]+(STOPS[i+1][k]-STOPS[i][k])*u)).join(",")+")";}
+function div(v){v=Math.max(-1,Math.min(1,v));return v>=0?`rgb(${Math.round(20+235*v)},${Math.round(20+160*v)},${Math.round(25+60*v)})`:`rgb(${Math.round(20+10*-v)},${Math.round(25+130*-v)},${Math.round(30+225*-v)})`;}
+
+/* ================= B. live token stream ================= */
+const S={sessions:[],sel:-1,tok:-1};
+const vis = t => t===""?"∅":t.replace(/ /g,"␣").replace(/\n/g,"↵");
+const pct = p => p==null?"?":(p>=0.995?"100%":p>=0.1?(p*100).toFixed(0)+"%":p>=0.001?(p*100).toFixed(1)+"%":p===0?"0%":"<0.1%");
+function cur(){return S.sessions[S.sel];}
+function onTokenEvent(e){
+  let d;try{d=JSON.parse(e.text);}catch(x){return;}
+  if(d.start){S.sessions.push({cmd:d.cmd,tokens:[],done:false,t0:null,t1:null});S.sel=S.sessions.length-1;S.tok=-1;if(S.sessions.length>12)S.sessions.shift(),S.sel--;renderAll();return;}
+  const s=S.sessions[S.sessions.length-1];if(!s)return;
+  if(d.end){s.done=true;if(s.tokens.length===0){}renderAll();return;}
+  if(s.t0===null)s.t0=e.t;s.t1=e.t;s.tokens.push(d);
+  if(S.sel===S.sessions.length-1){S.tok=s.tokens.length-1;}
+  renderAll();
+}
+function kindOf(t){
+  const top=t.top||[];if(!top.length)return "agree";
+  const first=top[0][0]===t.t; if(first)return "agree";
+  return (t.p!=null&&t.p<0.01)?"force":"steer";
+}
+function renderAll(){
+  const s=cur();
+  $("hist").innerHTML=S.sessions.map((x,i)=>`<button class="${i===S.sel?"on":""}" data-i="${i}" title="${esc(x.cmd)}">${i+1}</button>`).join("");
+  $("hist").querySelectorAll("button").forEach(b=>b.onclick=()=>{S.sel=+b.dataset.i;S.tok=-1;renderAll();});
+  if(!s){return;}
+  $("cmdline").className="";$("cmdline").textContent=s.cmd;
+  $("status").textContent=s.done?(s.tokens.length?"finished · "+s.tokens.length+" tokens":"no model needed — answered in code"):(s.tokens.length?"model is writing…":"model is reading the prompt…");
+  $("strip").innerHTML=s.tokens.map((t,i)=>`<div class="tok ${kindOf(t)} ${i===S.tok?"sel":""}" data-i="${i}"><div class="t">${esc(vis(t.t))}</div><div class="p">${pct(t.p)}</div><div class="bar" style="height:${Math.max(3,(t.p||0)*100)}%"></div></div>`).join("");
+  $("strip").querySelectorAll(".tok").forEach(n=>n.onclick=()=>{S.tok=+n.dataset.i;renderAll();});
+  const n=s.tokens.length,steer=s.tokens.filter(t=>kindOf(t)!=="agree").length,force=s.tokens.filter(t=>kindOf(t)==="force").length;
+  const avg=n?s.tokens.reduce((a,t)=>a+(t.p||0),0)/n:null,secs=s.t0!==null&&s.t1>s.t0?(s.t1-s.t0):null;
+  $("sum").innerHTML=[[n,"tokens"],[steer+" / "+force,"steered / overruled"],[avg==null?"--":pct(avg),"avg model confidence"],[secs&&n>1?((n-1)/secs).toFixed(1):"--","tokens per second"]]
+    .map(([v,l])=>`<div><strong>${v}</strong><span>${l}</span></div>`).join("");
+  const t=s.tokens[S.tok];
+  if(!t){$("detail").innerHTML='<span class="dim">Click a token above.</span>';return;}
+  const top=(t.top||[]).slice(),has=top.some(x=>x[0]===t.t);
+  if(!has&&t.p!=null)top.push([t.t,t.p]);
+  $("detail").innerHTML=`<div class="dim" style="margin-bottom:6px">token ${S.tok+1}: output <b style="color:var(--amber)">${esc(vis(t.t))}</b>, the model gave it ${pct(t.p)}</div>`+
+    (top.length?top.map(([name,p])=>`<div class="cand ${name===t.t?"chosen":""}"><span class="name">${esc(vis(name))}</span><span class="meter"><i style="width:${Math.min(100,p*100)}%"></i></span><span>${pct(p)}</span></div>`).join(""):'<span class="dim">The server sent no probabilities for this token.</span>')+
+    (kindOf(t)==="force"?`<div class="note" style="color:var(--bad)">The grammar overruled the model here: the model wanted "${esc(vis(top[0][0]))}" (${pct(top[0][1])}) but the format only allows what was output.</div>`:"");
+}
+
+/* ================= A. weights ================= */
+async function api(path){try{const r=await fetch("/api/weights/"+path);return await r.json();}catch(e){return {error:"cannot reach the local server"};}}
+let OV=null,mode="kinds",hits=[];
+function showError(r){$("winfo").innerHTML=`<div class="err">${esc(r.error)}<br><span class="dim">${esc(r.hint||"")}</span></div>`;}
+async function loadInfo(){
+  const r=await api("info");if(r.error){showError(r);return false;}
+  $("winfo").innerHTML=`<div class="kv"><span class="dim">model</span><b>${esc(r.name||r.file)}</b><span class="dim">layout</span><b>${r.layers} layers · ${r.heads} heads (${r.kv_heads} key/value) · width ${r.embd} · MLP ${r.ff}</b>
+    <span class="dim">size</span><b>${(r.params/1e9).toFixed(2)} billion weights · ${r.size_mb} MB on disk</b><span class="dim">stored as</span><b>${Object.entries(r.types).map(([k,v])=>k+" "+(v/1e6).toFixed(0)+"M").join(" · ")}</b></div>`;
+  return true;
+}
+async function loadOverview(){
+  $("readout").textContent="reading the model file…";
+  const r=await api("overview");if(r.error){showError(r);return;}
+  OV=r;$("readout").textContent="";
+  $("extras").innerHTML=r.extras.slice(0,4).map(n=>`<button data-t="${esc(n)}">${esc(n.replace(".weight",""))}</button>`).join(" ");
+  $("extras").querySelectorAll("button").forEach(b=>b.onclick=()=>openTensor(b.dataset.t));
+  drawOverview();
+}
+function drawOverview(){
+  if(!OV)return;
+  const c=$("ov"),x=c.getContext("2d");x.clearRect(0,0,c.width,c.height);hits=[];
+  x.font="10px monospace";x.textBaseline="middle";
+  const L=OV.layers,left=26,top=34;
+  if(mode==="kinds"){
+    const cols=OV.kinds.length,cw=(c.width-left-4)/cols,ch=(c.height-top-4)/L;
+    OV.labels.forEach((lab,j)=>{x.save();x.translate(left+j*cw+cw/2,top-6);x.rotate(-0.6);x.fillStyle="#6f7d8c";x.textAlign="left";x.fillText(lab,0,0);x.restore();});
+    for(let j=0;j<cols;j++){let mx=0;for(let i=0;i<L;i++)mx=Math.max(mx,OV.rms[i][j]||0);
+      for(let i=0;i<L;i++){const v=OV.rms[i][j];if(v==null)continue;x.fillStyle=seq(v/mx);x.fillRect(left+j*cw,top+i*ch,cw-1,ch-1);
+        hits.push({x:left+j*cw,y:top+i*ch,w:cw,h:ch,name:`blk.${i}.${OV.kinds[j]}.weight`,text:`layer ${i} · ${OV.labels[j]} · RMS ${v}`});}}
+  }else{
+    const groups=[["q","Q heads","attn_q"],["k","K heads","attn_k"],["v","V heads","attn_v"]];
+    const counts=groups.map(g=>(OV.heads[g[0]].find(h=>h)||[]).length),total=counts.reduce((a,b)=>a+b,0)+groups.length-1;
+    const cw=(c.width-left-4)/total,ch=(c.height-top-4)/L;let cx=left;
+    groups.forEach((g,gi)=>{const n=counts[gi];let mx=0;OV.heads[g[0]].forEach(h=>h&&h.forEach(v=>mx=Math.max(mx,v)));
+      x.save();x.translate(cx,top-8);x.fillStyle="#6f7d8c";x.fillText(g[1],0,0);x.restore();
+      for(let i=0;i<L;i++){const row=OV.heads[g[0]][i];if(!row)continue;
+        row.forEach((v,h)=>{x.fillStyle=seq(v/mx);x.fillRect(cx+h*cw,top+i*ch,cw-1,ch-1);
+          hits.push({x:cx+h*cw,y:top+i*ch,w:cw,h:ch,name:`blk.${i}.${g[2]}.weight`,text:`layer ${i} · ${g[1].slice(0,1)} head ${h} · RMS ${v}`});});}
+      cx+=(n+1)*cw;});
+  }
+  x.fillStyle="#6f7d8c";x.textAlign="right";for(let i=0;i<L;i+=3){x.fillText(i,left-4,top+(i+.5)*((c.height-top-4)/L));}
+  x.textAlign="left";x.fillText("layer",2,10);
+}
+function hitAt(ev){const c=$("ov"),r=c.getBoundingClientRect(),px=(ev.clientX-r.left)*c.width/r.width,py=(ev.clientY-r.top)*c.height/r.height;
+  return hits.find(h=>px>=h.x&&px<h.x+h.w&&py>=h.y&&py<h.y+h.h);}
+$("ov").onmousemove=ev=>{const h=hitAt(ev);$("readout").textContent=h?h.text:"";};
+$("ov").onclick=ev=>{const h=hitAt(ev);if(h)openTensor(h.name);};
+$("tabKinds").onclick=()=>{mode="kinds";$("tabKinds").classList.add("on");$("tabHeads").classList.remove("on");drawOverview();};
+$("tabHeads").onclick=()=>{mode="heads";$("tabHeads").classList.add("on");$("tabKinds").classList.remove("on");drawOverview();};
+
+let T=null;
+async function openTensor(name){
+  $("tpanel").style.display="";$("ttitle").textContent=name+" …";
+  const r=await api("tensor?name="+encodeURIComponent(name));
+  if(r.error){$("ttitle").textContent=name;$("tstats").innerHTML=`<div class="err" style="grid-column:1/-1">${esc(r.error)}</div>`;return;}
+  T=r;$("ttitle").textContent=name;
+  const st=r.stats,f=v=>Math.abs(v)<0.001&&v!==0?v.toExponential(2):v.toFixed(4);
+  $("tstats").innerHTML=[["shape",r.rows+" × "+r.cols],["stored as",r.type+" · "+r.mb+" MB"],["weights",r.params.toLocaleString()],["mean",f(st.mean)],["std dev",f(st.std)],["min / max",f(st.min)+" / "+f(st.max)],
+    ["near zero",(st.near_zero*100).toFixed(1)+"%"],["outliers (>4σ)",(st.outliers*100).toFixed(3)+"%"],["sampled",r.sampled_rows+" of "+r.rows+" rows"]].map(([k,v])=>`<span class="dim">${k}</span><b>${v}</b>`).join("");
+  drawHeat();drawHist();
+  $("zinfo").innerHTML="";$("zread").textContent="click the magnitude map to zoom in";
+  $("zoom").getContext("2d").clearRect(0,0,240,240);
+  $("tpanel").scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+function drawHeat(){
+  const c=$("heat"),x=c.getContext("2d"),cells=T.heat.cells,R=cells.length,C=cells[0].length;
+  x.fillStyle="#05070a";x.fillRect(0,0,c.width,c.height);
+  const all=cells.flat().sort((a,b)=>a-b),lo=all[0],hi=all[Math.floor(all.length*0.98)]||all[all.length-1]||1;   // the brightest 2% saturate, so a few outliers do not wash everything out
+  const cw=c.width/C,ch=Math.min(c.height/R,cw);
+  cells.forEach((r,i)=>r.forEach((v,j)=>{x.fillStyle=seq((v-lo)/((hi-lo)||1));x.fillRect(j*cw,i*ch,cw+.5,ch+.5);}));
+  T._geom={cw,ch,R,C};
+}
+$("heat").onclick=async ev=>{
+  if(!T||!T._geom)return;const c=$("heat"),r=c.getBoundingClientRect(),g=T._geom;
+  const j=Math.floor((ev.clientX-r.left)*c.width/r.width/g.cw),i=Math.floor((ev.clientY-r.top)*c.height/r.height/g.ch);
+  if(i<0||j<0||i>=g.R||j>=g.C)return;
+  const row=T.heat.row_of_cell[i]||0,col=j*T.heat.cols_per_cell;
+  const z=await api(`zoom?name=${encodeURIComponent(T.name)}&row=${row}&col=${col}&n=24`);
+  if(z.error)return;drawZoom(z);
+};
+let Z=null;
+function drawZoom(z){
+  Z=z;const c=$("zoom"),x=c.getContext("2d"),v=z.values,n=v.length,m=v[0].length;
+  let mx=0;v.forEach(r=>r.forEach(a=>mx=Math.max(mx,Math.abs(a))));mx=mx||1;
+  const cw=c.width/m,ch=c.height/n;x.clearRect(0,0,c.width,c.height);
+  v.forEach((r,i)=>r.forEach((a,j)=>{x.fillStyle=div(a/mx);x.fillRect(j*cw,i*ch,cw-1,ch-1);}));
+  $("zinfo").innerHTML=`<span class="dim">rows</span><b>${z.row} – ${z.row+n-1}</b><span class="dim">columns</span><b>${z.col} – ${z.col+m-1}</b><span class="dim">largest</span><b>${mx.toFixed(4)}</b>`;
+  $("zread").textContent="hover a square for its value";
+}
+$("zoom").onmousemove=ev=>{if(!Z)return;const c=$("zoom"),r=c.getBoundingClientRect(),n=Z.values.length,m=Z.values[0].length;
+  const j=Math.floor((ev.clientX-r.left)*c.width/r.width/(c.width/m)),i=Math.floor((ev.clientY-r.top)*c.height/r.height/(c.height/n));
+  if(Z.values[i]&&Z.values[i][j]!==undefined)$("zread").textContent=`row ${Z.row+i}, column ${Z.col+j}: ${Z.values[i][j]}`;};
+function drawHist(){
+  const c=$("hist2"),x=c.getContext("2d"),h=T.hist.counts,mx=Math.max(...h);
+  x.fillStyle="#05070a";x.fillRect(0,0,c.width,c.height);
+  const bw=c.width/h.length;h.forEach((v,i)=>{x.fillStyle="#7fd6ff";const bh=v/mx*(c.height-14);x.fillRect(i*bw+1,c.height-bh,bw-2,bh);});
+  x.fillStyle="#ff5c5c";x.fillRect(0,0,2,c.height);x.fillRect(c.width-2,0,2,c.height);
+  x.fillStyle="#6f7d8c";x.font="9px monospace";x.fillText("0",c.width/2-3,10);
+}
+
+/* ---------- start ---------- */
+const es=new EventSource("/events");
+es.onopen=()=>{$("pConn").textContent="server: connected";};
+es.onerror=()=>{$("pConn").textContent="server: lost";};
+es.onmessage=m=>{const e=JSON.parse(m.data);if(e.kind==="tokens")onTokenEvent(e);};
+(async()=>{if(await loadInfo())loadOverview();})();
+</script>
+</body></html>

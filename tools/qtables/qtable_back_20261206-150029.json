@@ -1,0 +1,784 @@
+{
+  "version": 1,
+  "saved": "2026-12-06 15:00:29",
+  "kind": "back",
+  "params": {
+    "kind": "back",
+    "trials": 10,
+    "steps": 1,
+    "alpha": 0.4,
+    "gamma": 0.6,
+    "eps_start": 0.6,
+    "eps_decay": 0.95,
+    "eps_min": 0.1,
+    "qstep": 2,
+    "radius": 6,
+    "max_push": 10,
+    "mode": "robot",
+    "start": {
+      "reach": 7,
+      "push": 10,
+      "trim_l": 0,
+      "trim_r": 0
+    }
+  },
+  "states": [
+    "veers - calm",
+    "veers - rocking",
+    "straight calm",
+    "straight rocking",
+    "veers + calm",
+    "veers + rocking"
+  ],
+  "actions": [
+    "hold",
+    "reach +",
+    "reach -",
+    "push +",
+    "push -",
+    "trimL +",
+    "trimL -",
+    "trimR +",
+    "trimR -"
+  ],
+  "Q": [
+    [
+      0.0,
+      -2.5200000000000022,
+      2.1566880640000012,
+      0.0,
+      -0.14999999999999894,
+      -3.3600000000000008,
+      5.531720159999998,
+      -10.861767,
+      -1.751744999999999
+    ],
+    [
+      0.0,
+      -15.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -0.39359999999999984,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      4.36,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  ],
+  "visits": [
+    [
+      0,
+      1,
+      1,
+      0,
+      1,
+      1,
+      5,
+      5,
+      2
+    ],
+    [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  ],
+  "best": {
+    "params": {
+      "reach": 5,
+      "push": 8,
+      "trim_l": -2,
+      "trim_r": 0
+    },
+    "score": 11.2
+  },
+  "tries": 19,
+  "eps": 0.22641216152118437,
+  "history": [
+    {
+      "t": 0,
+      "params": {
+        "reach": 5,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": 0
+      },
+      "outcome": "ok",
+      "yaw_step": -3.9,
+      "pitch": 3.2,
+      "roll": 1.4,
+      "score": 3.3,
+      "reward": 0.0,
+      "state": 0,
+      "next_state": 0,
+      "action": null,
+      "explored": false,
+      "eps": 0.6
+    },
+    {
+      "t": 1,
+      "params": {
+        "reach": 7,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": 0
+      },
+      "outcome": "ok",
+      "yaw_step": -7.37,
+      "pitch": 2.2,
+      "roll": 1.4,
+      "score": -5.1,
+      "reward": -8.4,
+      "state": 0,
+      "next_state": 0,
+      "action": 1,
+      "explored": false,
+      "eps": 0.6
+    },
+    {
+      "t": 2,
+      "params": {
+        "reach": 7,
+        "push": 8,
+        "trim_l": 0,
+        "trim_r": 0
+      },
+      "outcome": "ok",
+      "yaw_step": -6.87,
+      "pitch": 1.5,
+      "roll": 1.2,
+      "score": -5.6,
+      "reward": -0.5,
+      "state": 0,
+      "next_state": 0,
+      "action": 4,
+      "explored": true,
+      "eps": 0.57
+    },
+    {
+      "t": 3,
+      "params": {
+        "reach": 5,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": -2
+      },
+      "outcome": "ok",
+      "yaw_step": -6.4,
+      "pitch": 1.7,
+      "roll": 1.1,
+      "score": -4.2,
+      "reward": -1.1,
+      "state": 0,
+      "next_state": 0,
+      "action": 8,
+      "explored": false,
+      "eps": 0.541
+    },
+    {
+      "t": 4,
+      "params": {
+        "reach": 5,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": 0
+      },
+      "outcome": "ok",
+      "yaw_step": -5.6,
+      "pitch": 3.0,
+      "roll": 0.9,
+      "score": -1.8,
+      "reward": 2.4,
+      "state": 0,
+      "next_state": 0,
+      "action": 7,
+      "explored": true,
+      "eps": 0.514
+    },
+    {
+      "t": 5,
+      "params": {
+        "reach": 7,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": 2
+      },
+      "outcome": "ok",
+      "yaw_step": -5.77,
+      "pitch": 3.2,
+      "roll": 1.0,
+      "score": -0.3,
+      "reward": 3.3,
+      "state": 0,
+      "next_state": 0,
+      "action": 7,
+      "explored": false,
+      "eps": 0.489
+    },
+    {
+      "t": 6,
+      "params": {
+        "reach": 7,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": 4
+      },
+      "outcome": "ok",
+      "yaw_step": -4.77,
+      "pitch": 3.8,
+      "roll": 2.3,
+      "score": 2.7,
+      "reward": 3.0,
+      "state": 0,
+      "next_state": 0,
+      "action": 7,
+      "explored": true,
+      "eps": 0.464
+    },
+    {
+      "t": 7,
+      "params": {
+        "reach": 7,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": 2
+      },
+      "outcome": "ok",
+      "yaw_step": -6.83,
+      "pitch": 2.2,
+      "roll": 1.2,
+      "score": -3.5,
+      "reward": -6.2,
+      "state": 0,
+      "next_state": 0,
+      "action": 8,
+      "explored": true,
+      "eps": 0.441
+    },
+    {
+      "t": 8,
+      "params": {
+        "reach": 7,
+        "push": 10,
+        "trim_l": 2,
+        "trim_r": 2
+      },
+      "outcome": "ok",
+      "yaw_step": -8.87,
+      "pitch": 11.7,
+      "roll": 1.5,
+      "score": -14.7,
+      "reward": -11.2,
+      "state": 0,
+      "next_state": 1,
+      "action": 5,
+      "explored": true,
+      "eps": 0.419
+    },
+    {
+      "t": 9,
+      "params": {
+        "reach": 9,
+        "push": 10,
+        "trim_l": 2,
+        "trim_r": 2
+      },
+      "outcome": "fell",
+      "yaw_step": 0.6,
+      "pitch": 67.7,
+      "roll": 39.4,
+      "score": -100.0,
+      "reward": -50.0,
+      "state": 1,
+      "next_state": 3,
+      "action": 1,
+      "explored": true,
+      "eps": 0.398
+    },
+    {
+      "t": 10,
+      "params": {
+        "reach": 7,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": 6
+      },
+      "outcome": "fell",
+      "yaw_step": 0.4,
+      "pitch": 72.4,
+      "roll": 7.2,
+      "score": -100.0,
+      "reward": -50.0,
+      "state": 0,
+      "next_state": 3,
+      "action": 7,
+      "explored": false,
+      "eps": 0.378
+    },
+    {
+      "t": 11,
+      "params": {
+        "reach": 7,
+        "push": 10,
+        "trim_l": -2,
+        "trim_r": 4
+      },
+      "outcome": "ok",
+      "yaw_step": -2.53,
+      "pitch": 2.6,
+      "roll": 1.4,
+      "score": 9.4,
+      "reward": 6.7,
+      "state": 0,
+      "next_state": 0,
+      "action": 6,
+      "explored": false,
+      "eps": 0.359
+    },
+    {
+      "t": 12,
+      "params": {
+        "reach": 7,
+        "push": 10,
+        "trim_l": -4,
+        "trim_r": 4
+      },
+      "outcome": "ok",
+      "yaw_step": -2.13,
+      "pitch": 3.6,
+      "roll": 1.2,
+      "score": 10.6,
+      "reward": 1.2,
+      "state": 0,
+      "next_state": 0,
+      "action": 6,
+      "explored": false,
+      "eps": 0.341
+    },
+    {
+      "t": 13,
+      "params": {
+        "reach": 7,
+        "push": 10,
+        "trim_l": -4,
+        "trim_r": 6
+      },
+      "outcome": "ok",
+      "yaw_step": 3.77,
+      "pitch": 2.1,
+      "roll": 0.9,
+      "score": 5.7,
+      "reward": -4.9,
+      "state": 0,
+      "next_state": 4,
+      "action": 7,
+      "explored": true,
+      "eps": 0.324
+    },
+    {
+      "t": 14,
+      "params": {
+        "reach": 7,
+        "push": 10,
+        "trim_l": -2,
+        "trim_r": 0
+      },
+      "outcome": "ok",
+      "yaw_step": -4.43,
+      "pitch": 2.4,
+      "roll": 1.0,
+      "score": 3.7,
+      "reward": 11.5,
+      "state": 0,
+      "next_state": 0,
+      "action": 6,
+      "explored": false,
+      "eps": 0.308
+    },
+    {
+      "t": 15,
+      "params": {
+        "reach": 7,
+        "push": 10,
+        "trim_l": -2,
+        "trim_r": 0
+      },
+      "outcome": "ok",
+      "yaw_step": -4.38,
+      "pitch": 1.9,
+      "roll": 1.2,
+      "score": 3.86,
+      "reward": 6.24,
+      "state": 0,
+      "next_state": 0,
+      "action": 6,
+      "explored": false,
+      "eps": 0.293
+    },
+    {
+      "t": 16,
+      "params": {
+        "reach": 5,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": 0
+      },
+      "outcome": "ok",
+      "yaw_step": -5.6,
+      "pitch": 1.3,
+      "roll": 0.6,
+      "score": -1.8,
+      "reward": 0.7,
+      "state": 0,
+      "next_state": 0,
+      "action": 2,
+      "explored": true,
+      "eps": 0.278
+    },
+    {
+      "t": 17,
+      "params": {
+        "reach": 5,
+        "push": 10,
+        "trim_l": -2,
+        "trim_r": 0
+      },
+      "outcome": "ok",
+      "yaw_step": 4.9,
+      "pitch": 3.8,
+      "roll": 0.5,
+      "score": 0.3,
+      "reward": 2.1,
+      "state": 0,
+      "next_state": 4,
+      "action": 6,
+      "explored": false,
+      "eps": 0.264
+    },
+    {
+      "t": 18,
+      "params": {
+        "reach": 5,
+        "push": 8,
+        "trim_l": -2,
+        "trim_r": 0
+      },
+      "outcome": "ok",
+      "yaw_step": 0.6,
+      "pitch": 1.5,
+      "roll": 0.8,
+      "score": 11.2,
+      "reward": 10.9,
+      "state": 4,
+      "next_state": 2,
+      "action": 4,
+      "explored": false,
+      "eps": 0.251
+    },
+    {
+      "t": 19,
+      "params": {
+        "reach": 5,
+        "push": 8,
+        "trim_l": -2,
+        "trim_r": 2
+      },
+      "outcome": "ok",
+      "yaw_step": 1.8,
+      "pitch": 1.4,
+      "roll": 1.7,
+      "score": 7.6,
+      "reward": -3.6,
+      "state": 2,
+      "next_state": 4,
+      "action": 7,
+      "explored": false,
+      "eps": 0.238
+    }
+  ],
+  "visited": [
+    {
+      "params": {
+        "reach": 5,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": 0
+      },
+      "scores": [
+        3.3000000000000025,
+        -3.1000000000000014,
+        -1.8000000000000007,
+        -1.7999999999999972
+      ]
+    },
+    {
+      "params": {
+        "reach": 7,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": 0
+      },
+      "scores": [
+        -5.100000000000005,
+        -3.6000000000000014,
+        -7.800000000000001,
+        -2.379999999999999,
+        -2.5
+      ]
+    },
+    {
+      "params": {
+        "reach": 7,
+        "push": 8,
+        "trim_l": 0,
+        "trim_r": 0
+      },
+      "scores": [
+        -5.600000000000001
+      ]
+    },
+    {
+      "params": {
+        "reach": 5,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": -2
+      },
+      "scores": [
+        -4.199999999999999
+      ]
+    },
+    {
+      "params": {
+        "reach": 7,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": 2
+      },
+      "scores": [
+        -0.3000000000000007,
+        -3.5
+      ]
+    },
+    {
+      "params": {
+        "reach": 7,
+        "push": 10,
+        "trim_l": 0,
+        "trim_r": 4
+      },
+      "scores": [
+        2.6999999999999975
+      ]
+    },
+    {
+      "params": {
+        "reach": 7,
+        "push": 10,
+        "trim_l": 2,
+        "trim_r": 2
+      },
+      "scores": [
+        -14.700000000000003
+      ]
+    },
+    {
+      "params": {
+        "reach": 7,
+        "push": 10,
+        "trim_l": -2,
+        "trim_r": 4
+      },
+      "scores": [
+        9.400000000000002
+      ]
+    },
+    {
+      "params": {
+        "reach": 7,
+        "push": 10,
+        "trim_l": -4,
+        "trim_r": 4
+      },
+      "scores": [
+        10.599999999999998
+      ]
+    },
+    {
+      "params": {
+        "reach": 7,
+        "push": 10,
+        "trim_l": -4,
+        "trim_r": 6
+      },
+      "scores": [
+        5.6999999999999975
+      ]
+    },
+    {
+      "params": {
+        "reach": 7,
+        "push": 10,
+        "trim_l": -2,
+        "trim_r": 0
+      },
+      "scores": [
+        3.6999999999999975,
+        3.860000000000003
+      ]
+    },
+    {
+      "params": {
+        "reach": 5,
+        "push": 10,
+        "trim_l": -2,
+        "trim_r": 0
+      },
+      "scores": [
+        0.29999999999999893
+      ]
+    },
+    {
+      "params": {
+        "reach": 5,
+        "push": 8,
+        "trim_l": -2,
+        "trim_r": 0
+      },
+      "scores": [
+        11.2
+      ]
+    },
+    {
+      "params": {
+        "reach": 5,
+        "push": 8,
+        "trim_l": -2,
+        "trim_r": 2
+      },
+      "scores": [
+        7.6
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "when": "veers - calm",
+      "do": "trimL -",
+      "q": 5.53,
+      "tried": 5
+    },
+    {
+      "when": "veers - rocking",
+      "do": "reach +",
+      "q": -15.0,
+      "tried": 1
+    },
+    {
+      "when": "straight calm",
+      "do": "trimR +",
+      "q": -0.39,
+      "tried": 1
+    },
+    {
+      "when": "veers + calm",
+      "do": "push -",
+      "q": 4.36,
+      "tried": 1
+    }
+  ]
+}
