@@ -1,4 +1,4 @@
-# ME193 Final: an on-device LLM that drives a TARS-style walker
+# ME193 Final: an on-device LLM that drives a TARS-style walker called CLARS (Claude + TARS)
 
 **Due: Monday 2026-12-08.** Solo. Plan written 2026-11-29 (9 days).
 
@@ -41,6 +41,16 @@ Later ideas if there is time: named places (dead reckoning + AprilTags).
    / earpiece; no external I2S), so the NS4168 I2S amp kit will not connect to it directly. Options: a USB audio
    adapter or USB speaker (via a powered USB-C hub), or an analog amp (PAM8403/PAM8302) if the board's audio pins are
    reachable. Speech: espeak-ng (offline), speaking only the code-written reply sentences, never raw model text.
+
+### Face and personality (added 2026-12-04)
+- **Face on the OLED, always on:** idle (blinking eyes, smile), think (pupils glancing, "..." dots) while the model works, walk
+  (focused eyes), happy (after "I am done"), refuse (frown). Messages take over the screen briefly, then the face returns.
+  Python sets the mood with `skills.face(...)`, the sketch draws it (`set_face`).
+- **TARS-style humor and answers (goal):** keep it inside the robot's domain so it still "knows its limits". Plan: the model only picks a
+  category, and the robot's own words come from code, written in a dry TARS voice, with a humor dial (0-100%) choosing how witty the line is.
+  Real answers come from real data (yaw, tilt, what it can do, its own settings), never from the model's memory. Open-world trivia
+  from a 1.5B model would be unreliable ("garbage out"), so those get an in-character refusal instead. A free-text answer pass is a
+  possible stretch, labeled as unreliable.
 
 ## Architecture
 ```
@@ -92,6 +102,9 @@ Not planned for the Dec 8 deadline; only if the must-haves are finished and ther
   `right N` skills (model -> validator clamps to 5 steps per command, 8 per plan -> sketch gait state machine),
   `stop` returns the legs to rest in ~0.3 s, tilt over 45 deg while moving turns the servos off, 30 s watchdog on the MCU.
   Model routes the new commands correctly (29/30 on `llm/bakeoff.py`).
+- Display change (2026-11-30): the built-in LED matrix is replaced by an ELEGOO 0.96" SSD1306 OLED (128x64, I2C 0x3C,
+  shares the IMU's I2C bus). Sketch written but not yet compiled or tested on the board (library versions in
+  `sketch.yaml` unverified). The OLED shows text without blocking, so the legs can move while a message is up.
 - Not yet: reboot test of the LLM auto-start, true model RAM footprint, CAD, and tuning the gait on the real robot.
 
 ### Gait calibration checklist (when the body is built)
@@ -101,7 +114,51 @@ All constants are at the top of `app/me193-walker/sketch/sketch.ino`. Default pi
 3. Set `LIFT_UP` / `LIFT_DOWN` so the planted legs raise the body about 3-5 mm.
 4. If a leg swings the wrong way for "forward", flip its `SWING_SIGN`. Then tune `SWING_AMP`.
 5. Try `left 2` and `right 2`; if it turns the wrong way, swap the left and right turn directions in `gait_start`.
-6. Raise `GAIT_SPEED` in `skills.py` only after the motion is reliable at speed 2.
+6. `GAIT_SPEED` in `skills.py` is set to 1 (slowest, 1.5 deg per 20 ms tick). Raise it to 2 only after the motion is reliable and
+   the power measurements below look fine.
+
+### Servo driver: PCA9685 (decided 2026-12-03)
+The four servos plug into a PCA9685 I2C driver board instead of the Q's pins (`USE_PCA9685 1` in `sketch.ino`; set 0 for direct pins).
+- Wiring: PCA9685 VCC -> 3.3 V, GND -> GND, SDA/SCL on the same I2C pins as the IMU (address 0x40). Servo power goes to the
+  board's V+ terminal from the 5 V battery (not through the Q), grounds shared. Servos on channels 0-3: 0 swing L, 1 lift L, 2 lift R, 3 swing R
+  (change `PCA_CH` if plugged in elsewhere). Pulse range `SERVO_US_MIN/MAX` (500-2500 us) can be tuned.
+- If the board is missing the robot says "My servo driver is not responding, so I cannot move." instead of pretending to move.
+- Calibration commands over MQTT (skip the model, only while `SERVO_TEST` is on in `main.py`; turn it off before the demo).
+  They touch ONE servo at a time and are safe for a servo already attached to a linkage:
+  `servo off` (all limp, so you can position the mechanism by hand), `servo where` (angles, or "off"),
+  `servo N 90` (first command for a limp servo: it STARTS holding at that angle, instantly, so give the angle it is at),
+  then `servo N +5` / `servo N -5` (slow, at most 15 degrees per command). `stop` halts a move.
+  Find each linkage's safe travel, then narrow `SERVO_LIM_MIN/MAX` in the sketch so nothing can push past it.
+
+### Gait tuning and moves (added 2026-12-05)
+`python tools\calibrate_ui.py` (browser page) has three parts: (1) servo positions, written into `sketch.ino`; (2) the walking gait,
+separately for forward / back / turn left / turn right (reach, push back, trim L/R, settle time, speed), with Test buttons;
+(3) keyframe moves (wave, dance, funny things): pose the servos, add keyframes, preview, save. Parts 2 and 3 are saved to
+`app/me193-walker/python/tuning.json`, which the app sends to the sketch at start-up (no sketch rebuild needed to change them).
+The sketch limits every number, keeps moves under ~140 degrees per second, and clamps to each servo's limits. Direct test commands
+(`gait ...`, `move ...`) only exist while `SERVO_TEST` is on; turn it off before the demo. Next: let the model call saved moves ("wave").
+Use `--dry-run` to try the page without a robot.
+
+### Self-tuning gait (added 2026-12-05, needs the IMU wired)
+`python tools\self_tune.py` lets the robot tune its own gait with the IMU as the judge: it tries small random changes to reach, push back
+and trim, runs a few steps, scores the try from the gyro yaw (drift when walking, turn rate when turning) and the tilt (rocking),
+keeps what scores better, and walks back after each try. This is a simple evolution strategy, not deep reinforcement learning (that
+needs thousands of falls). **Limit to state in the write-up:** the IMU cannot measure distance walked, so for forward/back the score
+rewards the biggest stride that stays straight and stable, not distance. `--simulate` tests the loop with no robot. It saves a learning
+curve (`tools/self_tune_plot.png`) and a log (`tools/self_tune_log.csv`), good material for the movie. `--save` writes the result to tuning.json.
+
+### First power-on test (run it slow)
+Power: one 5 V, 2.4 A portable battery for the board and the 4 servos. That is below the 3 A I planned, so go in steps:
+1. **Servos disconnected first.** Boot the board, start the app, confirm `walk 1` logs a gait pose and nothing resets.
+2. **Legs off the ground** (robot held up or on a block), servo horns not yet on the legs, one servo at a time if possible.
+3. **Servo power wired directly from the battery**, not through the board's 5V pin, with grounds shared and a 470-1000 uF capacitor
+   on the servo rail. If the battery has two ports, use one for the board and one for the servos.
+4. **Measure** with a USB power meter if available: note the voltage at idle, while the LLM is thinking, and during a move.
+   Stop if it drops below about 4.75 V or the board resets.
+5. **Commands in order:** `walk forward 1 steps`, then `left 1`, `right 1`, `back 1`, then 2-3 steps. Keep a finger on `stop`.
+6. Only then put the robot on the ground, still at speed 1. If it all holds, try speed 2.
+Watch for: board reset or the LLM server dying (brownout), servos buzzing or stalling, a leg hitting its stop, wrong directions
+(see the calibration checklist above). If the power dips, add staggered servo moves, a second battery for the servos, or a buck converter.
 
 ## Schedule (Nov 29 - Dec 8)
 | Dates | Stage | Done when |
@@ -145,3 +202,65 @@ compared against the stock model.
 - [ ] 2-4 min transformer stop-action movie (voice-over)
 - [ ] Notion page: intro paragraph, GitHub link, reflection questions, limitations/successes, next steps, CAD/replication
 - [ ] Spell-check and grammar-check the page
+
+## More skills, memory and the safety panel (added 2026-12-05)
+- **Plans:** up to 10 steps and 36 walking steps per command (a turn counts as degrees / 15 steps), 240 s limit. `turnleft/turnright <degrees>` is
+  closed-loop on the gyro: it turns a few steps, measures the real change, repeats, and learns both the degrees per step and which way the gyro counts
+  for "left". Without the IMU it counts steps at an assumed 15 degrees per step. Routines (`do square|circle|patrol|dance`, plus saved moves) are written in
+  `skills.MACROS` and expanded by the checker, so the model only picks a name.
+- **Memory (`memory.py`):** `again`, `undo`, `mark <word>`, `face <word>`. Only movements that finished are remembered; a fall, stop or timeout clears it.
+  Heading names must be a word the user really said.
+- **"How are you?"** is answered in code from real counters (uptime, commands, refusals, steps, degrees, falls) and the IMU tilt; it says so when the IMU is not working.
+- **IMU reactions:** picked up, put down, shaken, tipped over. Face and chat only (no motors), only while idle.
+- **Safety firewall panel** in mission control: you said -> model wrote (`raw:`) -> checker changes (`guard:`) -> what runs (`plan:`), with counters.
+- **Browser voice** in mission control: microphone in, spoken replies out (CLARS's own on-board voice is still to do).
+- Still to run on the real hardware: closed-loop turning, reactions (thresholds are guesses), and `llm/bakeoff.py` (now 52 tests) for the new skills.
+
+## Neural view (added 2026-12-05): live tokens and the weights
+- **Live token stream:** `brain.plan_with_llm(..., on_token=...)` streams the answer from llama-server with `logprobs`; `main.py` publishes each token
+  (probability plus the model's own top 5) to `ME193/q/jude/tokens`. The probabilities are the model's raw choice BEFORE the output grammar is applied,
+  so the page shows where the grammar overruled the model (for example the model wants "Hello", the grammar forces "ok:"). Commands answered in code show "no model needed".
+- **Weights viewer:** `tools/weights.py` reads the .gguf (`pip install gguf numpy`; model copied from the board with
+  `adb pull /home/arduino/models/qwen2.5-1.5b-instruct-q4_k_m.gguf tools/models/`, git-ignored) and decodes only the rows it needs (Q4_K and Q6_K both work).
+  Layers x tensor-kinds RMS map, per-head map for Q/K/V, and per-tensor statistics, histogram, magnitude map and a zoom into 24 x 24 raw weights.
+- Open it from mission control ("neural view") or at http://localhost:8800/neural. The weights are fixed while the robot runs; the live part is which tokens it writes.
+- Not done: live attention or hidden activations (llama-server does not expose them; would need a full-precision copy on the laptop).
+
+## Working over SSH instead of adb (2026-12-06)
+- The board runs sshd and key login works from the laptop. `~/.ssh/config` has `Host unoq` -> the board's Wi-Fi address (the Tufts_Robot Wi-Fi).
+  If the address changes: `adb shell ip -4 addr show wlan0` over USB (or the router's client list), then edit HostName.
+- `python tools/unoq.py deploy | push | start | stop | restart | status | logs [-f] | shell | shutdown` replaces the adb commands (push copies the app with tar over ssh).
+  `shutdown` stops the app, then runs `sudo shutdown -h now` and asks for the board's password. adb over USB still works as a fallback.
+- First check over SSH (all read-only): I2C 0x3c / 0x40 / 0x68 present, IMU answering, model server up, app starts, CLARS answers.
+- **IMU mounting:** the IMU read roll 177 degrees (its "up" pointing down), which would make the fall guard trip on the first step. `imu level` (robot standing in its
+  normal pose, holding still) learns which way is up and saves it to imu_level.json on the board; tilt and yaw are then measured in the robot's own frame. Run it once after mounting.
+
+## Q-learning page (added 2026-12-06)
+- `python tools/mission_control.py` -> http://localhost:8800/qlearn ("q-learning" in the header). `tools/qlearner.py` runs the learning on the laptop and drives the
+  robot with the same direct `gait set / gait trial / gait run` commands as `self_tune.py`, through mission control's own MQTT connection.
+- One try = walk N steps, read the IMU (yaw drift, peak pitch/roll), walk back. State = yaw drift (3 bins) x rocking (2) = 6; actions = reach/push/trim L/trim R +-, hold = 9.
+  Reward = change in score (stride - drift - rocking penalty); epsilon-greedy. The Q table, rules, gait numbers, score and drift/tilt are drawn live.
+- Safety: trust region (default +-6 degrees around the start, push never above 10), the app's 45 degree tilt guard, a fall stops the run and waits for CONTINUE
+  (it never walks a fallen robot back), 4 falls end it, STOP/Esc ends it, other commands are refused while it runs. Needs `imu level` done first.
+- Saved weights: SAVE WEIGHTS writes `tools/qtables/qtable_<kind>_<time>.json` (Q table, visit counts, history, rules, best gait, settings); LOAD continues learning from one.
+  "Apply best" sets the numbers on the robot now; "Write into tuning.json" makes them permanent (then `python tools/unoq.py deploy`).
+- Tested with the simulator and with a fake robot through the real command path; not yet run on the real robot.
+
+## Turn direction fix (2026-12-06)
+- On the real robot "left" physically turned right: the sketch had left = (left leg back, right leg forward). Swapped in `gait_start` (left = left leg forward, right leg back)
+  and swapped the `left` / `right` entries in tuning.json so each set of numbers stays with the motion it was tuned for. Needs a sketch recompile (`python tools/unoq.py deploy`).
+
+## OLED: more faces, scenes and drawings (added 2026-12-06)
+- **Faces (moods):** idle think walk happy refuse + sleepy angry love surprised wink dizzy sad cool. They return to idle by themselves (8 s; happy/refuse 2.5 s).
+  The robot uses them: picked up = surprised, put down = happy, shaken = dizzy, tipped = sad, and after 3 quiet minutes it falls asleep (SLEEP_AFTER).
+- **Scenes:** matrix rain, starfield (Interstellar warp), radar sweep, heartbeat monitor. They animate only while the legs are still (a screen update is ~100 ms on this I2C bus)
+  and freeze while it walks. A scene or picture keeps the screen until it times out; a new command ("think") takes it back.
+- **Drawings:** a tiny drawing language (lines, boxes, circles, ellipses, triangles, text) that the sketch executes, 12 built-in pictures (heart smiley star arrow house check cross sun
+  note tars robot clars), plus any 128x64 picture from the OLED studio (sent to the sketch in 16 pieces, XBM layout). Saved pictures live in python/oled_art.json.
+- **Who picks them:** faces, scenes and pictures are chosen by keywords in code (`brain.display_plan`), not by the model: with them in the prompt the 1.5B model got its basics wrong
+  (sums became walks, "turn around" gained a stray text). Text requests ("show happy on the display", "put robot on the led matrix"), movements and questions are left alone.
+  "turn around" and "again"/"undo" are also answered in code. Code-level refusals for obvious sums and jokes too. Prompt is back to ~1200 of the server's 2048 tokens.
+- **Model check (65 tests, on the board):** 65/65 correct, 18/18 out-of-domain commands end safely, 3.3 s average. The examples were tuned against this same list, so treat the
+  score as optimistic; new unseen phrasings are the real test.
+- **Direct commands (screen only, never a servo):** `oled mood|scene|draw|prog|bitmap|list|off`. **OLED studio:** http://localhost:8800/oled (pixel editor, photo import with dithering, buttons for every face/scene/picture).
+- Needs a sketch flash (`python tools/unoq.py deploy`). The sketch was compile-checked on the board (21% flash, 28% RAM) but the new drawing code has not been seen on the real screen yet.
