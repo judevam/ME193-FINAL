@@ -1,0 +1,194 @@
+{
+  "speed": 1,
+  "settle_ms": 80,
+  "gait": {
+    "fwd": {
+      "reach": 14,
+      "push": 15,
+      "trim_l": 0,
+      "trim_r": 5
+    },
+    "back": {
+      "reach": 5,
+      "push": 8,
+      "trim_l": -2,
+      "trim_r": 0
+    },
+    "left": {
+      "reach": 11,
+      "push": 8,
+      "trim_l": 15,
+      "trim_r": 0
+    },
+    "right": {
+      "reach": 11,
+      "push": 8,
+      "trim_l": 0,
+      "trim_r": 15
+    }
+  },
+  "moves": {
+    "wave": {
+      "repeat": 1,
+      "rest": true,
+      "keys": [
+        {
+          "ms": 450,
+          "a": [
+            null,
+            null,
+            null,
+            70
+          ]
+        },
+        {
+          "ms": 420,
+          "a": [
+            null,
+            null,
+            null,
+            120
+          ]
+        },
+        {
+          "ms": 420,
+          "a": [
+            null,
+            null,
+            null,
+            70
+          ]
+        },
+        {
+          "ms": 420,
+          "a": [
+            null,
+            null,
+            null,
+            120
+          ]
+        },
+        {
+          "ms": 420,
+          "a": [
+            null,
+            null,
+            null,
+            70
+          ]
+        },
+        {
+          "ms": 450,
+          "a": [
+            null,
+            null,
+            null,
+            95
+          ]
+        }
+      ]
+    },
+    "shrug": {
+      "repeat": 1,
+      "rest": true,
+      "keys": [
+        {
+          "ms": 500,
+          "a": [
+            null,
+            118,
+            82,
+            null
+          ]
+        },
+        {
+          "ms": 800,
+          "a": [
+            null,
+            118,
+            82,
+            null
+          ]
+        },
+        {
+          "ms": 550,
+          "a": [
+            null,
+            140,
+            55,
+            null
+          ]
+        }
+      ]
+    },
+    "crazy": {
+      "repeat": 2,
+      "rest": true,
+      "keys": [
+        {
+          "ms": 320,
+          "a": [
+            74,
+            null,
+            null,
+            115
+          ]
+        },
+        {
+          "ms": 320,
+          "a": [
+            114,
+            null,
+            null,
+            75
+          ]
+        },
+        {
+          "ms": 320,
+          "a": [
+            74,
+            null,
+            null,
+            115
+          ]
+        },
+        {
+          "ms": 320,
+          "a": [
+            114,
+            null,
+            null,
+            75
+          ]
+        },
+        {
+          "ms": 320,
+          "a": [
+            74,
+            null,
+            null,
+            115
+          ]
+        },
+        {
+          "ms": 320,
+          "a": [
+            114,
+            null,
+            null,
+            75
+          ]
+        },
+        {
+          "ms": 320,
+          "a": [
+            94,
+            null,
+            null,
+            95
+          ]
+        }
+      ]
+    }
+  }
+}

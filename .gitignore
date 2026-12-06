@@ -1,0 +1,8 @@
+class-activity/
+
+# model files pulled from the board (large)
+tools/models/
+
+# Python bytecode
+__pycache__/
+*.pyc
