@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CLARS Map</title>
+<style>
+:root{--bg:#07090c;--metal1:#1b2027;--metal2:#12161b;--edge:#2e3640;--edge2:#434e5b;--text:#c9d3dd;--dim:#6f7d8c;
+  --amber:#ffb454;--amber2:#c27f1e;--ice:#7fd6ff;--ok:#6ee7a0;--bad:#ff5c5c;--mono:"Cascadia Mono","Consolas","SF Mono",Menlo,monospace}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:13px/1.45 var(--mono)}
+#stars{position:fixed;inset:0;z-index:0;opacity:.45}
+.wrap{position:relative;z-index:1;max-width:1500px;margin:0 auto;padding:14px 16px 28px}
+header{display:flex;align-items:center;gap:18px;padding:10px 16px;margin-bottom:14px;border:1px solid var(--edge);
+  background:linear-gradient(180deg,var(--metal1),var(--metal2));border-radius:3px;position:relative}
+header:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--amber)}
+h1{margin:0;font-size:20px;letter-spacing:.34em;font-weight:600;color:#e8eef5}
+h1 small{display:block;font-size:10px;letter-spacing:.3em;color:var(--dim);font-weight:400}
+.spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:3px 10px;border:1px solid var(--edge2);border-radius:2px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);text-decoration:none}
+a.pill:hover{color:var(--amber);border-color:var(--amber)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start}
+@media(max-width:1000px){.grid{grid-template-columns:1fr}}
+.panel{border:1px solid var(--edge);border-radius:3px;background:linear-gradient(180deg,var(--metal1),var(--metal2));margin-bottom:14px}
+.panel h2{margin:0;padding:8px 14px;font-size:10px;letter-spacing:.32em;text-transform:uppercase;color:var(--amber);border-bottom:1px solid var(--edge);font-weight:500}
+.body{padding:12px 14px}
+.dim{color:var(--dim)} .note{font-size:11px;color:var(--dim);margin-top:8px}
+button{font:inherit;color:var(--text);background:linear-gradient(180deg,#252c35,#191e25);border:1px solid var(--edge2);border-radius:2px;padding:6px 10px;cursor:pointer;letter-spacing:.05em}
+button:hover{border-color:var(--amber);color:var(--amber)}
+input[type=number]{font:inherit;color:#e8eef5;background:#05070a;border:1px solid var(--edge2);border-radius:2px;padding:4px 6px;width:70px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+label.tg{display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--dim);margin:6px 0}
+canvas{display:block;max-width:100%}
+#map{width:100%;height:auto;aspect-ratio:3/2;background:#04070a;border:1px solid var(--edge2);cursor:grab;touch-action:none}
+#map.drag{cursor:grabbing}
+#tl{width:100%;height:46px;background:#04070a;border:1px solid var(--edge)}
+#status{display:inline-block;padding:2px 14px;border:1px solid var(--ice);color:var(--ice);letter-spacing:.3em;font-size:14px}
+#status.mv{border-color:var(--amber);color:var(--amber);animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 14px rgba(255,180,84,.55)}}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 14px}.kv b{color:#e8eef5;font-weight:500;text-align:right}
+.hint{position:absolute;right:10px;bottom:8px;font-size:10px;color:var(--dim);pointer-events:none}
+#stage{position:relative}
+</style></head>
+<body>
+<canvas id="stars"></canvas>
+<div class="wrap">
+<header>
+  <div><h1>C.L.A.R.S.<small>MAP &middot; WHERE IS IT, AND IS IT MOVING?</small></h1></div>
+  <div class="spacer"></div>
+  <a class="pill" href="/">&larr; mission control</a>
+  <span class="pill" id="pConn">server</span>
+</header>
+
+<div class="grid">
+<div>
+  <div class="panel"><h2>Top-down map &middot; dead reckoning</h2><div class="body">
+    <div id="stage"><canvas id="map" width="1200" height="800"></canvas><div class="hint">drag = pan &middot; wheel = zoom</div></div>
+    <div class="note">An <b>estimate</b>: it counts steps along the gyro heading. No camera or encoders, so it drifts, and a step is not always the same length. The start (HOME) is where the map was last reset, facing up.</div>
+  </div></div>
+  <div class="panel"><h2>Activity &middot; last 2 minutes</h2><div class="body"><canvas id="tl" width="1200" height="46"></canvas>
+    <div class="note">Amber = moving (walking, turning or a gesture), dark = still.</div></div></div>
+</div>
+
+<div>
+  <div class="panel"><h2>Now</h2><div class="body">
+    <div style="text-align:center;margin-bottom:10px"><span id="status">NO SIGNAL</span><div id="what" class="dim" style="margin-top:6px;min-height:20px"></div></div>
+    <div class="kv" id="kv"></div>
+  </div></div>
+  <div class="panel"><h2>Controls</h2><div class="body">
+    <div class="row">step length <input type="number" id="stepcm" value="3" step="0.1" min="0.1"> cm</div>
+    <div class="note" style="margin-top:2px">Measure it: walk 5 steps, measure the distance, divide by 5.</div>
+    <label class="tg"><input type="checkbox" id="follow" checked> keep the robot centred</label>
+    <label class="tg"><input type="checkbox" id="gridOn" checked> grid</label>
+    <label class="tg"><input type="checkbox" id="flip"> flip left/right (if turns look mirrored)</label>
+    <div class="btns"><button id="center">Centre on robot</button><button id="clear">Clear trail</button>
+      <button id="reset">Reset origin here</button><button id="home">Go home</button>
+      <button id="png">Save picture</button><button id="where">Ask the robot</button></div>
+    <div class="note"><b>Reset origin</b> makes the robot's current spot HOME and its current facing "up". <b>Go home</b> turns it round and walks it back (max 30 steps).</div>
+  </div></div>
+</div>
+</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+(function(){const c=$("stars"),x=c.getContext("2d");let st=[];
+  function size(){c.width=innerWidth;c.height=innerHeight;st=Array.from({length:110},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.2+.2,s:Math.random()*.15+.02}));}
+  function draw(){x.clearRect(0,0,c.width,c.height);x.fillStyle="#9fb4c8";for(const s of st){s.x-=s.s;if(s.x<0)s.x=c.width;x.globalAlpha=.4+s.r/2;x.fillRect(s.x,s.y,s.r,s.r);}requestAnimationFrame(draw);}
+  addEventListener("resize",size);size();draw();})();
+
+/* ---------------- state ---------------- */
+const M={trail:[],cur:null,lastT:0,act:[],view:{x:0,y:0,z:1},pxPerStep:46};
+try{const v=localStorage.getItem("clars_stepcm");if(v)$("stepcm").value=v;}catch(e){}
+const cm=()=>Math.max(0.1,+$("stepcm").value||3), sgn=()=>$("flip").checked?-1:1;
+$("stepcm").onchange=()=>{try{localStorage.setItem("clars_stepcm",$("stepcm").value);}catch(e){}};
+const fmt=(v,d=1)=>(Math.abs(v)<0.05?0:v).toFixed(d);
+
+function onPose(e){
+  let d;try{d=JSON.parse(e.text);}catch(x){return;}
+  if(d.reset){M.trail=[];M.act=[];}
+  M.cur=d;M.lastT=e.t;
+  const last=M.trail[M.trail.length-1];
+  if(!last||Math.hypot(d.x-last.x,d.y-last.y)>0.05)M.trail.push({x:d.x,y:d.y,mv:d.mv,t:e.t});
+  else if(last){last.mv=last.mv||d.mv;}
+  if(M.trail.length>2000)M.trail.shift();
+  M.act.push({t:e.t,mv:d.mv});if(M.act.length>1500)M.act.shift();
+}
+const es=new EventSource("/events");
+es.onopen=()=>{$("pConn").textContent="server: connected";};
+es.onerror=()=>{$("pConn").textContent="server: lost";};
+es.onmessage=m=>{const e=JSON.parse(m.data);if(e.kind==="pose")onPose(e);};
+
+async function send(text){try{await fetch("/send",{method:"POST",body:JSON.stringify({text})});}catch(e){}}
+$("reset").onclick=()=>{if(confirm("Make the robot's current spot the new HOME (and its current facing 'up')?"))send("pose reset");};
+$("home").onclick=()=>{if(confirm("The robot will turn round and WALK back to HOME by itself. Clear space around it, hand near the battery?"))send("pose home");};
+$("where").onclick=()=>send("pose where");
+$("clear").onclick=()=>{M.trail=M.cur?[{x:M.cur.x,y:M.cur.y,mv:0,t:M.lastT}]:[];};
+$("center").onclick=()=>{$("follow").checked=true;};
+$("png").onclick=()=>{const a=document.createElement("a");a.href=$("map").toDataURL("image/png");a.download="clars-map.png";a.click();};
+
+/* ---------------- view: pan and zoom ---------------- */
+const cv=$("map"),ctx=cv.getContext("2d");
+let drag=null;
+cv.addEventListener("pointerdown",e=>{cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,vx:M.view.x,vy:M.view.y};cv.classList.add("drag");$("follow").checked=false;});
+cv.addEventListener("pointermove",e=>{if(!drag)return;const r=cv.getBoundingClientRect(),k=cv.width/r.width/(M.pxPerStep*M.view.z);
+  M.view.x=drag.vx-(e.clientX-drag.x)*k;M.view.y=drag.vy+(e.clientY-drag.y)*k;});
+cv.addEventListener("pointerup",()=>{drag=null;cv.classList.remove("drag");});
+cv.addEventListener("wheel",e=>{e.preventDefault();M.view.z=Math.max(.25,Math.min(8,M.view.z*(e.deltaY<0?1.15:1/1.15)));},{passive:false});
+
+/* ---------------- drawing ---------------- */
+function w2s(x,y){const s=M.pxPerStep*M.view.z;return [cv.width/2+(sgn()*x-M.view.x)*s,cv.height/2-(y-M.view.y)*s];}
+function drawRobot(x,y,h,moving,t){
+  // Top view of CLARS as built: a white body panel with blue trim, a tall white leg panel on each side, and the OLED face at the front.
+  const s=M.pxPerStep*M.view.z,[px,py]=w2s(x,y),L=1.25*s,W=0.85*s,acc=moving?"#ffb454":"#7fd6ff",WHITE="#f2f5f8",BLUE="#5b8fbd";
+  ctx.save();ctx.translate(px,py);ctx.rotate(-sgn()*h*Math.PI/180);
+  if(moving){ctx.shadowColor="#ffb454";ctx.shadowBlur=18+8*Math.sin(t/120);}
+  const phase=moving?Math.sin(t/90):0;                                   // the two legs swing fore and aft, opposite ways, while it moves
+  const lw=Math.max(1,s*.03);
+  for(const [side,ph] of [[-1,1],[1,-1]]){
+    const pw=W*.2,pl=L*.62,cx=side*(W*.5+pw*.15),cy=ph*phase*L*.14;
+    ctx.fillStyle=WHITE;ctx.strokeStyle=BLUE;ctx.lineWidth=lw;ctx.beginPath();ctx.rect(cx-pw/2,cy-pl/2,pw,pl);ctx.fill();ctx.stroke();
+    ctx.fillStyle=BLUE;ctx.fillRect(cx-pw/2,cy-pl/2,pw,pl*.12);                                  // the blue cap at the front end
+    ctx.strokeStyle="#c3ccd6";ctx.beginPath();for(const k of [.3,.45,.6,.75]){ctx.moveTo(cx-pw/2,cy-pl/2+pl*k);ctx.lineTo(cx+pw/2,cy-pl/2+pl*k);}ctx.stroke();   // the printed grooves
+  }
+  ctx.fillStyle=WHITE;ctx.strokeStyle=acc;ctx.lineWidth=Math.max(1.5,s*.04);
+  ctx.beginPath();ctx.rect(-W*.34,-L*.2,W*.68,L*.4);ctx.fill();ctx.stroke();ctx.shadowBlur=0;
+  ctx.fillStyle=BLUE;ctx.fillRect(-W*.34,-L*.2,W*.68,L*.07);                                       // the blue front edge
+  ctx.fillStyle="#0b1016";ctx.fillRect(-W*.16,-L*.19,W*.32,L*.05);                                 // the OLED
+  ctx.fillStyle="#28c4f0";ctx.fillRect(-W*.11,-L*.185,W*.08,L*.04);ctx.fillStyle="#3ee08c";ctx.fillRect(W*.03,-L*.185,W*.08,L*.04);   // its eyes
+  ctx.fillStyle=acc;ctx.beginPath();ctx.moveTo(0,-L*.78);ctx.lineTo(-W*.2,-L*.56);ctx.lineTo(W*.2,-L*.56);ctx.closePath();ctx.fill();   // front arrow
+  ctx.restore();
+}
+function render(t){
+  const W=cv.width,H=cv.height,s=M.pxPerStep*M.view.z;
+  ctx.clearRect(0,0,W,H);
+  if(M.cur&&$("follow").checked){M.view.x+=((sgn()*M.cur.x)-M.view.x)*0.18;M.view.y+=(M.cur.y-M.view.y)*0.18;}
+  if($("gridOn").checked){
+    const x0=Math.floor((M.view.x-W/2/s)),x1=Math.ceil(M.view.x+W/2/s),y0=Math.floor(M.view.y-H/2/s),y1=Math.ceil(M.view.y+H/2/s);
+    ctx.lineWidth=1;ctx.font="10px monospace";ctx.fillStyle="#46525f";ctx.textAlign="left";
+    for(let gx=x0;gx<=x1;gx++){const [px]=w2s(sgn()*gx,0);ctx.strokeStyle=gx%5===0?"#1f2a36":"#111a23";ctx.beginPath();ctx.moveTo(px+.5,0);ctx.lineTo(px+.5,H);ctx.stroke();
+      if(gx%5===0&&gx!==0)ctx.fillText(gx*cm()+" cm",px+3,H-5);}
+    for(let gy=y0;gy<=y1;gy++){const [,py]=w2s(0,gy);ctx.strokeStyle=gy%5===0?"#1f2a36":"#111a23";ctx.beginPath();ctx.moveTo(0,py+.5);ctx.lineTo(W,py+.5);ctx.stroke();
+      if(gy%5===0&&gy!==0)ctx.fillText(gy*cm()+" cm",4,py-3);}
+  }
+  // HOME
+  {const [hx,hy]=w2s(0,0);ctx.strokeStyle="#6ee7a0";ctx.fillStyle="#6ee7a0";ctx.lineWidth=2;ctx.beginPath();ctx.arc(hx,hy,8,0,6.283);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(hx,hy-8);ctx.lineTo(hx,hy-24);ctx.lineTo(hx+14,hy-19);ctx.lineTo(hx,hy-14);ctx.closePath();ctx.fill();
+   ctx.font="11px monospace";ctx.fillText("HOME",hx+12,hy+16);}
+  // the trail: older = fainter, direction ticks
+  const tr=M.trail;
+  for(let i=1;i<tr.length;i++){
+    const a=tr[i-1],b=tr[i],age=1-(tr.length-i)/Math.max(tr.length,60);
+    const [ax,ay]=w2s(a.x,a.y),[bx,by]=w2s(b.x,b.y);
+    ctx.strokeStyle=b.mv?`rgba(255,180,84,${.25+.7*age})`:`rgba(127,214,255,${.2+.6*age})`;ctx.lineWidth=Math.max(2,s*.07);ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();
+    ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.arc(bx,by,Math.max(2,s*.05),0,6.283);ctx.fill();
+  }
+  if(M.cur){
+    const age=(Date.now()/1000)-M.lastT;
+    drawRobot(M.cur.x,M.cur.y,M.cur.h,!!M.cur.mv&&age<6,t);
+    if(!M.cur.imu){ctx.fillStyle="#ff5c5c";ctx.font="12px monospace";ctx.textAlign="left";ctx.fillText("IMU not responding: heading is frozen",12,22);}
+  }else{ctx.fillStyle="#6f7d8c";ctx.font="14px monospace";ctx.textAlign="center";ctx.fillText("waiting for the robot's position (it sends it as soon as the app is running)",W/2,H/2);}
+  requestAnimationFrame(render);
+}
+requestAnimationFrame(render);
+
+/* ---------------- panels ---------------- */
+function compass(h){const n=["N (as at the start)","NW","W","SW","S","SE","E","NE"];return n[Math.round(((h%360)+360)%360/45)%8];}
+function panels(){
+  const c=M.cur,age=c?(Date.now()/1000)-M.lastT:null,mv=c&&c.mv&&age<6;
+  $("status").textContent=!c?"NO SIGNAL":(age>12?"OFFLINE?":(mv?"MOVING":"IDLE"));$("status").className=mv?"mv":"";
+  $("what").textContent=c?(mv?c.what:(age>12?"no update for "+Math.round(age)+" s":"standing still")):"";
+  if(c){
+    const d=Math.hypot(c.x,c.y),k=cm();
+    $("kv").innerHTML=[["position",`x ${fmt(sgn()*c.x)}, y ${fmt(c.y)} steps`],["",`x ${fmt(sgn()*c.x*k,0)}, y ${fmt(c.y*k,0)} cm`],["from home",`${fmt(d)} steps (${fmt(d*k,0)} cm)`],
+      ["heading",`${fmt(sgn()*c.h,0)}° (${compass(sgn()*c.h)})`],["walked",`${fmt(c.path,0)} steps (${fmt(c.path*k,0)} cm)`],["trail points",M.trail.length],["last update",age<1?"just now":Math.round(age)+" s ago"]]
+      .map(([a,b])=>`<span class="dim">${a}</span><b>${b}</b>`).join("");
+  }
+  // timeline
+  const tl=$("tl"),x=tl.getContext("2d"),W=tl.width,H=tl.height,now=Date.now()/1000;x.clearRect(0,0,W,H);
+  x.fillStyle="#0b1118";x.fillRect(0,0,W,H);
+  for(let i=1;i<M.act.length;i++){const a=M.act[i-1],b=M.act[i];if(!a.mv)continue;
+    const x0=W*(1-(now-a.t)/120),x1=W*(1-(now-b.t)/120);if(x1<0)continue;x.fillStyle="#ffb454";x.fillRect(Math.max(0,x0),6,Math.max(2,x1-x0),H-12);}
+  x.fillStyle="#6f7d8c";x.font="10px monospace";[0,30,60,90,120].forEach(s=>{const px=W*(1-s/120);x.fillRect(px,H-4,1,4);x.fillText(s?`-${s}s`:"now",Math.min(W-28,Math.max(2,px-10)),H-6-2);});
+}
+setInterval(panels,200);panels();
+</script>
+<script src="/interstellar.js"></script>
+</body></html>

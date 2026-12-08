@@ -8,8 +8,11 @@
     python tools/unoq.py logs          the last 100 log lines (add -f to follow)
     python tools/unoq.py shell         an interactive shell on the board
     python tools/unoq.py shutdown      stop the app, then shut the board down safely (asks for the board's password)
+    python tools/unoq.py memory        memory, disk, CPU load and what each container uses
+    python tools/unoq.py persona start [model.gguf]|stop|status      the second, small "personality" model server (port 8082)
 
-It uses the SSH host name "unoq" from ~/.ssh/config (HostName = the board's address). Another name: set UNOQ_HOST.
+It tries the SSH host names "unoq" (Tufts_Robot) then "unoq-alt" (other Wi-Fi) from ~/.ssh/config and uses the first that answers.
+To force one, set UNOQ_HOST (e.g. UNOQ_HOST=unoq-alt).
 Needs the OpenSSH client and tar, both of which come with Windows 10/11 and Git Bash.
 """
 import os
@@ -17,11 +20,48 @@ import subprocess
 import sys
 from pathlib import Path
 
-HOST = os.environ.get("UNOQ_HOST", "unoq")
+HOSTS = ["unoq", "unoq-alt"]
+HOST = os.environ.get("UNOQ_HOST", "")
 APP_ID = "user:me193-walker"
 REMOTE_DIR = "/home/arduino/ArduinoApps/me193-walker"
 LOCAL_DIR = Path(__file__).resolve().parent.parent / "app" / "me193-walker"
 SSH = ["ssh", "-o", "ConnectTimeout=8"]
+PERSONA_SCRIPT = Path(__file__).resolve().parent / "start-persona.sh"
+
+
+def probe(name):
+    """Can we ssh to this host? Returns (answers, why-not). A hard timeout covers every stage, not just the TCP connect."""
+    try:
+        r = subprocess.run(["ssh", "-o", "ConnectTimeout=4", "-o", "BatchMode=yes", "-o", "ConnectionAttempts=1", name, "true"],
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
+    except subprocess.TimeoutExpired:
+        return False, "timed out after 10 s"
+    except OSError as exc:
+        return False, str(exc)
+    if r.returncode == 0:
+        return True, ""
+    lines = (r.stderr or "").strip().splitlines()
+    return False, (lines[-1] if lines else f"ssh exit {r.returncode}")
+
+
+def pick_host():
+    """Use UNOQ_HOST if set. Otherwise probe every host in HOSTS at the same time and use the first (in order) that answers."""
+    global HOST
+    if HOST:
+        return
+    from concurrent.futures import ThreadPoolExecutor
+    print("[looking for the board: " + ", ".join(HOSTS) + " ...]", flush=True)
+    with ThreadPoolExecutor(len(HOSTS)) as pool:
+        results = list(pool.map(probe, HOSTS))
+    for name, (ok, why) in zip(HOSTS, results):
+        print(f"[{name}: {'answers' if ok else 'no answer (' + why + ')'}]", flush=True)
+    for name, (ok, _) in zip(HOSTS, results):
+        if ok:
+            HOST = name
+            return
+    sys.exit("No board found on any of: " + ", ".join(HOSTS) + ".\n"
+             "Is it powered, booted (the LED matrix animation has stopped) and on the same Wi-Fi as this laptop?\n"
+             "With USB plugged in: adb shell ip -4 -o addr show wlan0   then update HostName in ~/.ssh/config.")
 
 
 def ssh(command, tty=False, check=True):
@@ -59,6 +99,8 @@ def status():
 def main():
     args = sys.argv[1:]
     verb = args[0] if args else ""
+    if verb:
+        pick_host()
     if verb == "push":
         push()
     elif verb == "stop":
@@ -83,6 +125,20 @@ def main():
         status()
     elif verb == "shell":
         subprocess.run(SSH + [HOST])
+    elif verb == "memory":
+        ssh("free -m; echo; df -h / | tail -2; echo; echo \"cores: $(nproc)   load: $(cat /proc/loadavg)\"; echo; "
+            "docker stats --no-stream --format '{{.Name}}: memory {{.MemUsage}}, cpu {{.CPUPerc}}' 2>&1", check=False)
+    elif verb == "persona":
+        sub = args[1] if len(args) > 1 else "status"
+        if sub == "start":
+            print("Starting the personality server on the board (the first start loads the model: give it about a minute)...")
+            model = args[2] if len(args) > 2 and all(c.isalnum() or c in "-_." for c in args[2]) else ""     # e.g. Llama-3.2-1B-Instruct-Q4_K_M.gguf
+            with open(PERSONA_SCRIPT, "rb") as script:
+                subprocess.run(SSH + [HOST, "sh -s -- " + model], stdin=script)
+        elif sub == "stop":
+            ssh("docker rm -f persona", check=False)
+        else:
+            ssh("docker ps --filter name=persona --format '{{.Names}}: {{.Status}}'; curl -s -m 3 localhost:8082/health || echo 'persona server not answering'; echo", check=False)
     elif verb == "shutdown":
         app("stop")
         print("\nShutting the board down. Type the board's password when asked (nothing shows as you type).\n"
@@ -96,4 +152,4 @@ if __name__ == "__main__":
     try:
         main()
     except KeyboardInterrupt:
-        pass
+        print("\n[interrupted]")

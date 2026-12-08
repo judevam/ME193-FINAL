@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CLARS Stand-up Learner</title>
+<style>
+:root{--bg:#07090c;--metal1:#1b2027;--metal2:#12161b;--edge:#2e3640;--edge2:#434e5b;--text:#c9d3dd;--dim:#6f7d8c;--amber:#ffb454;--amber2:#c27f1e;--ice:#7fd6ff;--ok:#6ee7a0;--bad:#ff5c5c;--mono:"Cascadia Mono","Consolas","SF Mono",Menlo,monospace}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:13px/1.45 var(--mono)}
+#stars{position:fixed;inset:0;z-index:0;opacity:.45}
+.wrap{position:relative;z-index:1;max-width:1500px;margin:0 auto;padding:14px 16px 28px}
+header{display:flex;align-items:center;gap:18px;padding:10px 16px;margin-bottom:14px;border:1px solid var(--edge);background:linear-gradient(180deg,var(--metal1),var(--metal2));border-radius:3px;position:relative}
+header:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--amber)}
+h1{margin:0;font-size:20px;letter-spacing:.34em;font-weight:600;color:#e8eef5}
+h1 small{display:block;font-size:10px;letter-spacing:.3em;color:var(--dim);font-weight:400}
+.spacer{flex:1}
+.pill{display:inline-flex;align-items:center;padding:3px 10px;border:1px solid var(--edge2);border-radius:2px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);text-decoration:none}
+a.pill:hover{color:var(--amber);border-color:var(--amber)}
+.grid{display:grid;grid-template-columns:350px minmax(0,1fr);gap:14px;align-items:start}
+@media(max-width:1000px){.grid{grid-template-columns:1fr}}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.panel{border:1px solid var(--edge);border-radius:3px;background:linear-gradient(180deg,var(--metal1),var(--metal2))}
+.panel h2{margin:0;padding:8px 14px;font-size:10px;letter-spacing:.32em;text-transform:uppercase;color:var(--amber);border-bottom:1px solid var(--edge);font-weight:500}
+.body{padding:12px 14px}
+.dim{color:var(--dim)} .note{font-size:11px;color:var(--dim);margin-top:8px}
+button{font:inherit;color:var(--text);background:linear-gradient(180deg,#252c35,#191e25);border:1px solid var(--edge2);border-radius:2px;padding:7px 10px;cursor:pointer;letter-spacing:.06em}
+button:hover:not(:disabled){border-color:var(--amber);color:var(--amber)}
+button:disabled{opacity:.35;cursor:default}
+button.go{background:linear-gradient(180deg,var(--amber),var(--amber2));color:#1a1100;border-color:var(--amber);font-weight:700}
+button.stop{background:linear-gradient(180deg,#b3202a,#7d141b);color:#fff;border-color:#ff8a8a;font-weight:700}
+button.ready{background:linear-gradient(180deg,#2c7a52,#1c5236);color:#fff;border-color:var(--ok);font-weight:700}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+.form{display:grid;grid-template-columns:1fr 92px;gap:6px 10px;align-items:center}
+.form label{color:var(--dim);font-size:11px}
+input,select{font:inherit;color:#e8eef5;background:#05070a;border:1px solid var(--edge2);border-radius:2px;padding:4px 6px;width:100%}
+.sub{font-size:9px;letter-spacing:.28em;color:var(--dim);text-transform:uppercase;margin:12px 0 6px}
+.safety{border:1px solid #7a5a1e;background:#17110a;color:#ffd9a0;padding:10px 12px;font-size:12px}
+.safety b{color:var(--amber)}
+.safety ul{margin:6px 0 0 18px;padding:0}
+label.tg{display:flex;align-items:center;gap:8px;color:var(--text);margin:4px 0;cursor:pointer;font-size:12px}
+label.tg input{width:auto}
+#msg{font-size:12px;min-height:34px;color:var(--ice);word-break:break-word}#msg.wait{color:var(--amber)}#msg.err{color:var(--bad)}
+canvas{display:block;max-width:100%;border:1px solid var(--edge);background:#05070a}
+#verdict{padding:12px 14px;border:1px solid var(--edge2)}
+#verdict h3{margin:0 0 6px;font-size:15px;letter-spacing:.1em}
+#verdict.yes{border-color:var(--ok)} #verdict.yes h3{color:var(--ok)}
+#verdict.partial{border-color:var(--amber)} #verdict.partial h3{color:var(--amber)}
+#verdict.no{border-color:var(--bad)} #verdict.no h3{color:var(--bad)}
+#verdict.wait h3{color:var(--dim)}
+table{border-collapse:collapse;width:100%;font-size:11px}
+th{color:var(--dim);font-weight:400;font-size:9px;letter-spacing:.14em;text-transform:uppercase;text-align:left;padding:3px 6px;border-bottom:1px solid var(--edge)}
+td{padding:3px 6px;border-bottom:1px dashed #131820;white-space:nowrap}
+tr.win td{color:var(--ok)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media(max-width:900px){.two{grid-template-columns:1fr}}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;font-size:12px}.kv b{color:#e8eef5;font-weight:500;text-align:right}
+</style></head>
+<body>
+<canvas id="stars"></canvas>
+<div class="wrap">
+<header>
+  <div><h1>C.L.A.R.S.<small>CAN IT RIGHT ITSELF? A Q-TABLE FOR GETTING UP</small></h1></div>
+  <div class="spacer"></div>
+  <a class="pill" href="/">&larr; mission control</a>
+  <span class="pill" id="pConn">server</span>
+</header>
+
+<div class="grid">
+<div class="col">
+  <div class="panel"><h2>Before you start</h2><div class="body">
+    <div class="safety"><b>This moves the legs while the robot is lying down.</b>
+      <ul><li>Put it on the <b>floor on something soft</b> (carpet, a towel), never on a table.</li>
+      <li>The <b>IMU level</b> must have been set while it was standing.</li>
+      <li>Keep a hand near the servo battery. <b>STOP</b> or Esc returns the legs to rest at once.</li>
+      <li>The 45&deg; tilt guard is <b>off</b> for these poses (it would switch the servos off). The sketch still limits every servo, caps the speed, and each pose is held for half a second only.</li>
+      <li>The servos go limp between attempts to cool down.</li></ul></div>
+  </div></div>
+
+  <div class="panel"><h2>Run</h2><div class="body">
+    <div class="form"><label>run on</label><select id="mode"><option value="robot">the robot</option><option value="simulator">toy simulator</option></select></div>
+    <div class="sub">Start from (it lies down in one of these)</div>
+    <label class="tg"><input type="checkbox" class="st" value="5" checked> face down</label>
+    <label class="tg"><input type="checkbox" class="st" value="6" checked> on its back</label>
+    <label class="tg"><input type="checkbox" class="st" value="7" checked> on its side (+roll)</label>
+    <label class="tg"><input type="checkbox" class="st" value="8" checked> on its side (-roll)</label>
+    <div class="sub">Limits</div>
+    <div class="form">
+      <label>attempts</label><input id="attempts" type="number" value="12" min="1" max="60">
+      <label>poses per attempt</label><input id="max_actions" type="number" value="5" min="1" max="8">
+      <label>poses in total (max)</label><input id="max_total" type="number" value="60" min="5" max="150">
+    </div>
+    <div class="sub">Learning</div>
+    <div class="form">
+      <label>alpha</label><input id="alpha" type="number" value="0.4" step="0.05" min="0.05" max="1">
+      <label>gamma</label><input id="gamma" type="number" value="0.8" step="0.05" min="0" max="0.99">
+      <label>explore at start</label><input id="eps_start" type="number" value="0.7" step="0.05" min="0" max="1">
+    </div>
+    <div class="btns"><button class="go" id="start">START</button><button class="stop" id="stop" disabled>STOP</button>
+      <button class="ready" id="ready" disabled>READY</button><button id="reset">Reset table</button>
+      <button id="save" style="grid-column:1/-1">Save the table</button></div>
+    <div class="note">When it needs the robot laid down it waits and says so. Lay it in one of the chosen positions, then press <b>READY</b>. If an attempt ends in another fallen start it just carries on.</div>
+  </div></div>
+
+  <div class="panel"><h2>Status</h2><div class="body"><div id="msg" class="dim">idle</div><div class="kv" id="kv" style="margin-top:8px"></div></div></div>
+</div>
+
+<div class="col">
+  <div id="verdict" class="wait panel"></div>
+  <div class="two">
+    <div class="panel"><h2>Orientation now</h2><div class="body">
+      <canvas id="ori" width="520" height="200" style="width:100%"></canvas>
+      <div class="note" id="oriNote"></div></div></div>
+    <div class="panel"><h2>Tilt after each pose</h2><div class="body">
+      <canvas id="tilt" width="520" height="200" style="width:100%"></canvas>
+      <div class="note">0&deg; = upright. Below the red line (20&deg;) counts as upright. Green dots = it got there.</div></div></div>
+  </div>
+  <div class="panel"><h2>Q table &middot; Q[orientation][pose]</h2><div class="body">
+    <canvas id="qt" width="1000" height="360" style="width:100%"></canvas>
+    <div class="note">Green = that pose tended to bring it closer to upright from that orientation; red = it made things worse. Number under = how many times it was tried.</div>
+  </div></div>
+  <div class="panel"><h2>What each pose actually did (the evidence)</h2><div class="body"><div style="overflow-x:auto"><table id="ev"></table></div>
+    <div class="note">Average change in tilt for each pose from each orientation, best first. A big drop means that pose really moved the body.</div></div></div>
+  <div class="panel"><h2>Tries</h2><div class="body" style="overflow-x:auto"><table id="log"></table></div></div>
+</div>
+</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+(function(){const c=$("stars"),x=c.getContext("2d");let st=[];
+  function size(){c.width=innerWidth;c.height=innerHeight;st=Array.from({length:110},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.2+.2,s:Math.random()*.15+.02}));}
+  function draw(){x.clearRect(0,0,c.width,c.height);x.fillStyle="#9fb4c8";for(const s of st){s.x-=s.s;if(s.x<0)s.x=c.width;x.globalAlpha=.4+s.r/2;x.fillRect(s.x,s.y,s.r,s.r);}requestAnimationFrame(draw);}
+  addEventListener("resize",size);size();draw();})();
+
+let S=null,lastTime=0;
+async function post(path,body){try{return await (await fetch("/api/getup/"+path,{method:"POST",body:JSON.stringify(body||{})})).json();}catch(e){return {ok:false,error:"cannot reach the local server"};}}
+async function load(){try{S=await (await fetch("/api/getup/state")).json();}catch(e){say("cannot reach the local server","err");return;}
+  if(S.error){say(S.error,"err");return;}lastTime=S.time;render();}
+function say(t,c){const m=$("msg");m.textContent=t;m.className=c||"";}
+$("start").onclick=async()=>{
+  const mode=$("mode").value;
+  if(mode==="robot"&&!confirm("The robot will move its legs by itself while lying down.\n\nIs it on the FLOOR on a SOFT surface, IMU level set, and is your hand near the servo battery?"))return;
+  const body={mode,starts:[...document.querySelectorAll(".st:checked")].map(c=>+c.value)};
+  ["attempts","max_actions","max_total","alpha","gamma","eps_start"].forEach(k=>body[k]=+$(k).value);
+  const r=await post("start",body);if(!r.ok)say(r.error||"could not start","err");};
+$("stop").onclick=async()=>{await post("stop");try{await fetch("/send",{method:"POST",body:JSON.stringify({text:"stop"})});}catch(e){}};
+addEventListener("keydown",e=>{if(e.key==="Escape"&&S&&S.running)$("stop").click();});
+$("ready").onclick=()=>post("ready");
+$("reset").onclick=async()=>{if(S&&S.total&&!confirm("Throw away the table and the history? (Save it first if you want to keep it.)"))return;const r=await post("reset");if(!r.ok)say(r.error,"err");};
+$("save").onclick=async()=>{const r=await post("save");say(r.ok?"Saved tools/qtables/"+r.file:(r.error||"could not save"),r.ok?"":"err");};
+
+const es=new EventSource("/events");
+es.onopen=()=>{$("pConn").textContent="server: connected";};
+es.onerror=()=>{$("pConn").textContent="server: lost";};
+es.onmessage=m=>{const e=JSON.parse(m.data);if(e.kind!=="getup"||!S)return;let d;try{d=JSON.parse(e.text);}catch(x){return;}
+  if(d.snapshot&&d.snapshot.time>=lastTime){S=d.snapshot;lastTime=S.time;render();}};
+
+/* ---------------- drawing ---------------- */
+function qcolor(v,sc){const t=Math.max(-1,Math.min(1,v/sc));return t>=0?`rgb(${Math.round(18+20*t)},${Math.round(24+170*t)},${Math.round(28+80*t)})`:`rgb(${Math.round(24+190*-t)},${Math.round(24+30*-t)},${Math.round(28+30*-t)})`;}
+function drawTable(){
+  const c=$("qt"),x=c.getContext("2d"),Q=S.Q,V=S.visits,nS=S.states.length,nA=S.actions.length,left=170,top=44,cw=(c.width-left-6)/nA,ch=(c.height-top-6)/nS;
+  x.clearRect(0,0,c.width,c.height);x.font="11px monospace";x.textBaseline="middle";
+  let sc=3;Q.forEach(r=>r.forEach(v=>sc=Math.max(sc,Math.abs(v))));
+  S.actions.forEach((a,j)=>{x.save();x.translate(left+(j+.5)*cw,top-6);x.rotate(-.5);x.fillStyle="#6f7d8c";x.textAlign="left";x.fillText(a,0,0);x.restore();});
+  S.states.forEach((name,i)=>{
+    const cur=S.now.s===i;x.textAlign="left";x.fillStyle=cur?"#ffb454":(i===0?"#6ee7a0":"#c9d3dd");x.fillText((cur?"▶ ":"  ")+name,4,top+(i+.5)*ch);
+    const tried=[...Array(nA).keys()].filter(j=>V[i][j]),best=tried.length?tried.reduce((a,b)=>Q[i][a]>=Q[i][b]?a:b):-1;
+    for(let j=0;j<nA;j++){const px=left+j*cw,py=top+i*ch;
+      x.fillStyle=V[i][j]?qcolor(Q[i][j],sc):"#0a0d12";x.fillRect(px,py,cw-2,ch-2);
+      if(j===best&&Q[i][j]>0){x.strokeStyle="#ffb454";x.lineWidth=2;x.strokeRect(px+1,py+1,cw-4,ch-4);}
+      x.textAlign="center";
+      if(V[i][j]){x.fillStyle="#e8eef5";x.font="12px monospace";x.fillText(Q[i][j].toFixed(1),px+cw/2,py+ch/2-5);x.font="9px monospace";x.fillStyle="#9aa8b6";x.fillText("n="+V[i][j],px+cw/2,py+ch/2+8);x.font="11px monospace";}
+      else{x.fillStyle="#2b3440";x.fillText("·",px+cw/2,py+ch/2);}}
+  });
+}
+/* CLARS as built: white body panel with blue trim, a tall white leg panel on each side, the OLED face on the front.
+   view 0 = side (front of the robot to the right), view 1 = front. Drawn about the body centre; `edge` outlines the body (green = upright). */
+function drawClars(x,view,edge){
+  const WHITE="#f2f5f8",BLUE="#5b8fbd",H=84,BW=56,LW=22;
+  const panel=(l,t,w,h,grooves)=>{x.fillStyle=WHITE;x.strokeStyle=BLUE;x.lineWidth=2;x.beginPath();x.rect(l,t,w,h);x.fill();x.stroke();
+    if(grooves){x.strokeStyle="#c3ccd6";x.lineWidth=1;x.beginPath();for(const f of [.06,.12,.18,.82,.88,.94]){x.moveTo(l,t+h*f);x.lineTo(l+w,t+h*f);}x.stroke();}};
+  if(view===1){                                               // front: legs splayed a few degrees outward, body between them
+    for(const side of [-1,1]){x.save();x.translate(side*(BW/2+LW/2+2),0);x.rotate(side*.06);panel(-LW/2,-H/2,LW,H,true);x.restore();}
+    panel(-BW/2,-H/2,BW,H,false);
+    x.strokeStyle=edge;x.lineWidth=3;x.strokeRect(-BW/2,-H/2,BW,H);
+    x.fillStyle=BLUE;x.fillRect(-BW/2,-H/2,BW,5);
+    x.fillStyle="#0b1016";x.fillRect(-12,-8,24,14);                                       // the OLED
+    x.fillStyle="#28c4f0";x.fillRect(-8,-5,6,5);x.fillStyle="#3ee08c";x.fillRect(2,-5,6,5);
+    x.strokeStyle="#28c4f0";x.lineWidth=1;x.beginPath();x.arc(0,0,3.5,.25,Math.PI-.25);x.stroke();
+  }else{                                                      // side: you see one leg panel in front of a thin body
+    panel(-LW/2-6,-H/2,LW,H,true);
+    panel(-9,-H/2,18,H,false);
+    x.strokeStyle=edge;x.lineWidth=3;x.strokeRect(-9,-H/2,18,H);
+    x.fillStyle=BLUE;x.fillRect(-9,-H/2,18,5);
+    x.fillStyle="#0b1016";x.fillRect(6,-8,5,14);                                          // the OLED, on the front face
+    x.fillStyle="#28c4f0";x.fillRect(7,-5,3,4);x.fillStyle="#3ee08c";x.fillRect(7,1,3,4);
+  }
+}
+function drawOri(){
+  const c=$("ori"),x=c.getContext("2d"),W=c.width,H=c.height,n=S.now;x.clearRect(0,0,W,H);
+  const views=[["side view (pitch)",n.pitch==null?0:-n.pitch],["front view (roll)",n.roll==null?0:n.roll]];
+  views.forEach(([title,ang],k)=>{
+    const cx=W/4+k*W/2,cy=H/2+8;x.fillStyle="#6f7d8c";x.font="11px monospace";x.textAlign="center";x.fillText(title,cx,16);
+    x.strokeStyle="#2e3640";x.lineWidth=2;x.beginPath();x.moveTo(cx-100,cy+44);x.lineTo(cx+100,cy+44);x.stroke();   // the floor
+    x.save();x.translate(cx,cy);x.rotate(ang*Math.PI/180);
+    drawClars(x,k,n.s===0?"#6ee7a0":"#ffb454");
+    x.restore();
+  });
+  $("oriNote").textContent=n.s==null?"No reading yet.":`${S.states[n.s]} · tilt ${n.theta}° · pitch ${n.pitch}°, roll ${n.roll}°`;
+}
+function drawTilt(){
+  const c=$("tilt"),x=c.getContext("2d"),W=c.width,H=c.height,L=36,R=8,T=10,B=22,h=S.history;x.clearRect(0,0,W,H);
+  const n=Math.max(h.length,10),X=i=>L+(W-L-R)*i/(n-1),Y=v=>T+(H-T-B)*(1-v/180);
+  x.font="10px monospace";x.fillStyle="#6f7d8c";x.textAlign="right";x.strokeStyle="#1b2330";
+  [0,45,90,135,180].forEach(v=>{x.beginPath();x.moveTo(L,Y(v));x.lineTo(W-R,Y(v));x.stroke();x.fillText(v,L-4,Y(v)+3);});
+  x.strokeStyle="#ff5c5c";x.setLineDash([4,3]);x.beginPath();x.moveTo(L,Y(20));x.lineTo(W-R,Y(20));x.stroke();x.setLineDash([]);
+  if(!h.length){x.fillStyle="#6f7d8c";x.textAlign="center";x.fillText("no poses tried yet",W/2,H/2);return;}
+  x.strokeStyle="#ffb454";x.lineWidth=1.5;x.beginPath();h.forEach((it,i)=>{i?x.lineTo(X(i),Y(it.theta2)):x.moveTo(X(i),Y(it.theta2));});x.stroke();
+  h.forEach((it,i)=>{x.fillStyle=it.s2===0?"#6ee7a0":"#ffb454";x.fillRect(X(i)-2.5,Y(it.theta2)-2.5,5,5);});
+}
+function evidence(){
+  const g={};S.history.forEach(it=>{const k=it.s+"_"+it.a;(g[k]=g[k]||{s:it.s,a:it.a,n:0,drop:0,win:0,best:-999}).n++;const d=it.theta-it.theta2;g[k].drop+=d;g[k].best=Math.max(g[k].best,d);if(it.s2===0)g[k].win++;});
+  const rows=Object.values(g).sort((a,b)=>b.win-a.win||(b.drop/b.n)-(a.drop/a.n)).slice(0,14);
+  $("ev").innerHTML=`<tr><th>from</th><th>pose</th><th>tried</th><th>average tilt change</th><th>best</th><th>reached upright</th></tr>`+
+    (rows.map(r=>`<tr class="${r.win?"win":""}"><td>${esc(S.states[r.s])}</td><td>${esc(S.actions[r.a])}</td><td>${r.n}</td><td>${(r.drop/r.n>=0?"-":"+")+Math.abs(r.drop/r.n).toFixed(0)}° ${r.drop/r.n>=0?"(better)":"(worse)"}</td><td>-${Math.max(0,r.best).toFixed(0)}°</td><td>${r.win||""}</td></tr>`).join("")||`<tr><td colspan="6" class="dim">nothing tried yet</td></tr>`);
+}
+function render(){
+  if(!S)return;const run=S.running;
+  $("start").disabled=run;$("stop").disabled=!run;$("ready").disabled=!S.waiting;$("reset").disabled=run;
+  ["mode","attempts","max_actions","max_total","alpha","gamma","eps_start"].forEach(k=>$(k).disabled=run);document.querySelectorAll(".st").forEach(c=>c.disabled=run);
+  say(S.message||"idle",/^error/.test(S.message)?"err":(S.waiting?"wait":""));
+  $("kv").innerHTML=[["attempts",S.attempts],["poses tried",`${S.total} / ${S.params.max_total}`],["got upright",S.history.filter(h=>h.s2===0).length],["stood on its legs",S.stands],["explore rate",Math.round(S.eps*100)+"%"]].map(([a,b])=>`<span class="dim">${a}</span><b>${b}</b>`).join("");
+  const v=S.verdict;$("verdict").className="panel "+v.level;$("verdict").innerHTML=`<h3>${esc(v.title)}</h3><div>${esc(v.text)}</div>`;
+  drawTable();drawOri();drawTilt();evidence();
+  $("log").innerHTML=`<tr><th>#</th><th>attempt</th><th>from</th><th>pose</th><th>to</th><th>tilt</th><th>reward</th></tr>`+S.history.slice(-12).reverse().map(i=>`<tr class="${i.s2===0?"win":""}"><td>${i.n}</td><td>${i.attempt}</td><td>${esc(S.states[i.s])}</td><td>${esc(S.actions[i.a])}</td><td>${esc(S.states[i.s2])}${i.stood?" (stood!)":""}</td><td>${i.theta}° → ${i.theta2}°</td><td>${i.reward}</td></tr>`).join("");
+}
+load();
+</script>
+<script src="/interstellar.js"></script>
+</body></html>

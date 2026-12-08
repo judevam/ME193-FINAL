@@ -265,7 +265,8 @@ class QLearner:
         steps = self.params["steps"]
         item = {"t": n, "params": dict(params), "outcome": res["outcome"], "yaw_step": round(res["yaw"] / steps, 2),
                 "pitch": res["pitch"], "roll": res["roll"], "score": round(score, 2), "reward": round(reward, 2),
-                "state": state, "next_state": next_state, "action": action, "explored": explored, "eps": round(self.eps, 3)}
+                "state": state, "next_state": next_state, "action": action, "explored": explored, "eps": round(self.eps, 3),
+                "alpha": self.params["alpha"], "gamma": self.params["gamma"]}
         with self.lock:
             self.history.append(item)
             self.tries = max(self.tries, n)

@@ -267,4 +267,5 @@ es.onerror=()=>{$("pConn").textContent="server: lost";};
 es.onmessage=m=>{const e=JSON.parse(m.data);if(e.kind==="tokens")onTokenEvent(e);};
 (async()=>{if(await loadInfo())loadOverview();})();
 </script>
+<script src="/interstellar.js"></script>
 </body></html>

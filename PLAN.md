@@ -264,3 +264,32 @@ compared against the stock model.
   score as optimistic; new unseen phrasings are the real test.
 - **Direct commands (screen only, never a servo):** `oled mood|scene|draw|prog|bitmap|list|off`. **OLED studio:** http://localhost:8800/oled (pixel editor, photo import with dithering, buttons for every face/scene/picture).
 - Needs a sketch flash (`python tools/unoq.py deploy`). The sketch was compile-checked on the board (21% flash, 28% RAM) but the new drawing code has not been seen on the real screen yet.
+
+## Personality and body language (added 2026-12-06)
+- **Dials** (all answered instantly, no model): `humor`, `honesty`, **`sass`** (0-100: dry TARS -> playful -> sassy/satirical), `gestures on|off`, `quips on|off`. Set them by typing
+  e.g. "sass 90" / "gestures off", or with the sliders and buttons in mission control. Below humor 25 everything goes plain.
+- **Lines (code-written, never the model):** 50+ refusal lines across the nine categories, tiered by sass; honesty adds blunt or diplomatic lines; every refusal still states
+  what CLARS really can do. "I am done" is never changed.
+- **Banter, answered in code:** jokes, riddles, "roast me", "compliment me", "motivate me", robot fun facts, the meaning of life (42), "will you take over the world",
+  comebacks to insults, "are you alive?", "I love you". They return before the model, so they cost no model time and cannot make it say anything unsafe.
+- **Gestures:** nine saved moves in tuning.json (wave shrug crazy nod nope wiggle sigh tap bow). A gesture goes with a reply: chat/question/other refusal = shrug, unsafe/code = nope,
+  math/physical = sigh, feature = tap, hello = wave, thanks = nod, joke = wiggle, compliment/love = bow, and about a third of the time "I am done" = wiggle.
+  They also work on request ("nod", "take a bow", "shake your head", "tap your foot", "sigh", "wiggle"), picked by keywords in code.
+- **Gesture safety:** only when the robot is upright (under 25 degrees), still (not being handled), the servos are already holding (it has moved since they were last turned off, so a
+  gesture never snaps limp servos you set by hand), no stop was requested, and the move is saved. Otherwise it just talks.
+- **Asides:** short unprompted remarks sent on the status topic as `aside: ...` (never as a reply): after some finished jobs, when idle for ~75 s, falling asleep and waking up.
+  Mission control shows them in amber italics and speaks them when "speak replies" is on.
+
+## Map, learning replay and the stand-up learner (added 2026-12-07)
+- **Map** (http://localhost:8800/map, "map" in the header). `pose.py` on the board keeps a dead-reckoning estimate: position in STEPS from where the map was reset (steps are
+  counted from the sketch's own step counter while walking; back steps go the other way) and heading from the gyro (left turn = positive). It publishes on `ME193/q/jude/pose`. The page draws
+  the trail, a robot that points the way it faces and glows/animates its legs while it moves, an activity timeline, and scales steps to cm with a step length you measure.
+  It is an ESTIMATE: no camera or encoders, steps differ, the gyro wanders. Direct commands: `pose reset` (new HOME here), `pose where`, `pose home` (turn to face the start, walk back, max 30 steps).
+- **Learning replay** (/replay, "replay" on the Q-learning page; `python tools/qreplay_video.py FILE.json` makes an .mp4). Rebuilds the table after every try by re-running each try's
+  (state, action, reward, next state) through the update rule, and shows the table, the gait numbers, score, drift/tilt and a plain-English line per try. It reports how closely the
+  rebuilt table matches the saved one (rewards are stored rounded; older saves used settings that changed between runs; newer saves record alpha and gamma with every try).
+- **Stand-up learner** (/getup, "stand-up"). Q-table over 9 body orientations (upright, leaning x4, face down, on its back, on its side x2) x 13 leg poses (the four servos moved slowly to a
+  target, held half a second, then the IMU is read; one pose is "relax" = servos off so gravity acts). Reward = drop in tilt (+bonus for upright). It is systematic about trying every pose from every
+  orientation, and ends with an honest VERDICT: found a way / can move itself but not right itself / no evidence these poses can / not enough data. "No evidence" is about these 13 poses,
+  not a proof. The tilt guard is off for these moves (via the direct `move free` command); the sketch's servo limits, speed cap and 30 s watchdog still apply. Tested only on a toy body.
+- Needs a deploy (`python tools/unoq.py deploy`): pose.py, skills.py and main.py changed on the board side.

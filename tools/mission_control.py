@@ -3,7 +3,8 @@
 
     python tools/mission_control.py              opens http://localhost:8800   (the neural view is at /neural)
     python tools/mission_control.py --demo       fake robot, no broker needed (to look at the page)
-    python tools/mission_control.py              the Q-learning page is at /qlearn, the OLED studio at /oled
+    python tools/mission_control.py              the Q-learning page is at /qlearn, the OLED studio at /oled, the map at /map,
+                                                 the learning replay at /replay, the stand-up learner at /getup
     python tools/mission_control.py --model tools/models/qwen2.5-1.5b-instruct-q4_k_m.gguf    weights for the neural view
 
 Needs:  pip install paho-mqtt
@@ -26,6 +27,11 @@ try:
 except Exception as exc:                                       # the rest of mission control still works without it
     qlearner = None
     print("Q-learning page unavailable:", exc)
+try:
+    import getup
+except Exception as exc:
+    getup = None
+    print("Stand-up learner unavailable:", exc)
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -35,7 +41,7 @@ ART_FILE = APP_PY / "oled_art.json"          # pictures drawn in the OLED studio
 sys.path.insert(0, str(APP_PY))               # brain.py is plain Python: it knows the names of the built-in pictures
 HOST = "test.mosquitto.org"
 BASE = "ME193/q/jude"
-TOPICS = {BASE: "reply", f"{BASE}/status": "status", f"{BASE}/cmd": "cmd", f"{BASE}/tokens": "tokens"}
+TOPICS = {BASE: "reply", f"{BASE}/status": "status", f"{BASE}/cmd": "cmd", f"{BASE}/tokens": "tokens", f"{BASE}/pose": "pose"}
 
 history = []                       # every event so far (capped), replayed to a page that just opened
 listeners = []                     # one queue per open page
@@ -146,6 +152,25 @@ class ServerRobot:
     def move(self, kind, steps):
         self.ask(f"gait run {kind} {steps}", (f"{kind} x",), 120)
 
+    def read_tilt(self):
+        r = self.ask("gait imu", ("IMU",), 20)
+        if "not working" in r:
+            raise RuntimeError("The IMU is not working, so nothing can be measured.")
+        if "level not set" in r:
+            raise RuntimeError("The IMU level is not set. Stand the robot up and press 'IMU: set level' on the main page first.")
+        m = re.search(r"pitch ([-\d.]+), roll ([-\d.]+)", r)
+        if not m:
+            raise RuntimeError("could not read the tilt from: " + r)
+        return float(m.group(1)), float(m.group(2))
+
+    def pose(self, spec):
+        """Play one pose with the tilt guard off (the robot is meant to be tilted). Returns 'done' when it finished."""
+        r = self.ask("move free " + spec, ("free:", "That is not", "Calibration commands", "Servo test"), 60)
+        return r.split(":", 1)[1].strip() if r.startswith("free:") else r
+
+    def limp(self):
+        self.off()
+
     def stop(self):
         send("stop")
 
@@ -173,6 +198,17 @@ def make_robot(mode):
     return qlearner.st.Sim(int(time.time()) % 1000) if mode == "simulated" else ServerRobot()
 
 
+getup_learner = None
+
+
+def get_getup():
+    global getup_learner
+    if getup_learner is None and getup is not None:
+        getup_learner = getup.GetUpLearner(lambda mode: getup.SimBody(int(time.time()) % 1000) if mode == "simulator" else ServerRobot(),
+                                           lambda ev: emit("getup", json.dumps(ev)))
+    return getup_learner
+
+
 def get_learner():
     global learner
     if learner is None and qlearner is not None:
@@ -197,6 +233,32 @@ def demo_robot():
     emit("status", "idle")
     angles = [94, 145, 60, 94]
     body = qlearner.st.Sim(7) if qlearner else None
+    where = {"x": 0.0, "y": 0.0, "h": 0.0, "path": 0.0}
+
+    def pose(moving, what):
+        emit("pose", json.dumps({"x": round(where["x"], 2), "y": round(where["y"], 2), "h": round(where["h"], 1), "mv": 1 if moving else 0,
+                                 "what": what, "path": where["path"], "imu": True}))
+
+    def demo_walk(c):
+        import math
+        nums = [int(t) for t in re.findall(r"\d+", c)]
+        if "turn" in c or "left" in c or "right" in c:
+            deg = nums[0] if nums and "degree" in c else 90
+            sign = 1 if "left" in c else -1
+            for _ in range(max(1, deg // 15)):
+                time.sleep(0.25)
+                where["h"] = (where["h"] + sign * 15 + 180) % 360 - 180
+                pose(True, f"turning {'left' if sign > 0 else 'right'}")
+        else:
+            n = nums[0] if nums else 3
+            d = -1 if "back" in c else 1
+            for _ in range(min(n, 6)):
+                time.sleep(0.55)
+                where["x"] += d * -math.sin(math.radians(where["h"]))
+                where["y"] += d * math.cos(math.radians(where["h"]))
+                where["path"] += 1
+                pose(True, f"walking {'back' if d < 0 else 'forward'}")
+        pose(False, "idle")
 
     def act(cmd):
         c = cmd.lower()
@@ -228,6 +290,11 @@ def demo_robot():
         if c == "servo off":
             emit("reply", "Servos off (limp).")
             return emit("status", "idle")
+        if c == "pose reset":
+            where.update(x=0.0, y=0.0, h=0.0, path=0.0)
+            emit("pose", json.dumps({"x": 0, "y": 0, "h": 0, "mv": 0, "what": "idle", "path": 0, "imu": True, "reset": True}))
+            emit("reply", "Map origin reset: this is now the start, facing forward.")
+            return emit("status", "idle")
         if "how are you" in c or "who are you" in c:
             time.sleep(0.4)
             emit("reply", "Systems nominal. Up 4 minutes. 6 commands, 1 refused, 12 steps walked, 180 degrees turned, 0 falls. I'm level, within 1 degree.")
@@ -244,16 +311,20 @@ def demo_robot():
             emit("status", "raw: ok:turnleft 90" if "square" not in c else "raw: ok:do square")
             emit("status", "guard: routine 'square' expanded into 8 step(s)" if "square" in c else "guard: turn 400 degrees limited to 360")
             emit("status", 'plan: [["turn", {"dir": "left", "deg": 90}], ["say_done", {}]]')
-            time.sleep(2)
+            if "degrees" in c:
+                demo_walk(c)
+            else:
+                time.sleep(2)
             emit("reply", "I am done")
         elif "walk" in c or "left" in c or "right" in c or "back" in c:
             skill = "walk" if "walk" in c else ("left" if "left" in c else ("right" if "right" in c else "back"))
             emit("status", "raw: ok:%s 3" % skill)
             emit("status", 'plan: [["%s", {"steps": 3, "asked": 3}], ["say_done", {}]]' % skill)
             emit("status", f"{skill} 3 steps (no IMU: fall guard is off)")
-            for i in range(6):
+            for i in range(2):
                 angles[:] = [94 + random.randint(-25, 25), random.choice([145, 95]), random.choice([60, 105]), 94 + random.randint(-25, 25)]
-                time.sleep(0.5)
+                time.sleep(0.2)
+            demo_walk(c)
             emit("reply", "I am done")
         elif "tilt" in c:
             emit("reply", "My tilt is pitch 1.2 degrees, roll -0.8 degrees.")
@@ -305,8 +376,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urllib.parse.urlparse(self.path)
-        if url.path in ("/", "/index.html", "/neural", "/qlearn", "/oled"):
-            page = {"/neural": "neural.html", "/qlearn": "qlearn.html", "/oled": "oled.html"}.get(url.path, "mission_control.html")
+        if url.path in ("/", "/index.html", "/neural", "/qlearn", "/oled", "/map", "/replay", "/getup"):
+            page = {"/neural": "neural.html", "/qlearn": "qlearn.html", "/oled": "oled.html", "/map": "map.html",
+                    "/replay": "replay.html", "/getup": "getup.html"}.get(url.path, "mission_control.html")
             body = (HERE / page).read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -314,8 +386,19 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(body)
+        elif url.path == "/interstellar.js":                 # the shared theme (black hole, Endurance ring, little CLARS)
+            body = (HERE / "interstellar.js").read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/javascript; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
         elif url.path == "/api/oled/art":
             self.send_json(oled_art())
+        elif url.path == "/api/getup/state":
+            gl = get_getup()
+            self.send_json(gl.snapshot() if gl else {"error": "the stand-up learner did not load"})
         elif url.path == "/api/q/state":
             ql = get_learner()
             self.send_json(ql.snapshot() if ql else {"error": "the Q-learning module did not load"})
@@ -434,7 +517,36 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, KeyError, OSError) as exc:
             return self.send_json({"ok": False, "error": str(exc)})
 
+    def getup_api(self, action):
+        gl = get_getup()
+        if gl is None:
+            return self.send_json({"ok": False, "error": "the stand-up learner did not load"})
+        try:
+            data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+            if action == "start":
+                if data.get("mode", "robot") == "robot" and broker["state"].startswith("offline"):
+                    raise ValueError("not connected to the broker")
+                gl.start(data)
+            elif action == "stop":
+                gl.stop()
+                if gl.params.get("mode") == "robot":
+                    send("stop")
+            elif action == "ready":
+                gl.ready()
+            elif action == "reset":
+                gl.clear()
+                gl.emit({"type": "reset", "snapshot": gl.snapshot()})
+            elif action == "save":
+                return self.send_json({"ok": True, "file": gl.save().name})
+            else:
+                return self.send_error(404)
+            return self.send_json({"ok": True})
+        except (ValueError, KeyError, OSError) as exc:
+            return self.send_json({"ok": False, "error": str(exc)})
+
     def do_POST(self):
+        if self.path.startswith("/api/getup/"):
+            return self.getup_api(self.path[len("/api/getup/"):])
         if self.path.startswith("/api/oled/art/"):
             return self.oled_api(self.path[len("/api/oled/art/"):])
         if self.path.startswith("/api/q/"):
@@ -445,10 +557,11 @@ class Handler(BaseHTTPRequestHandler):
             text = str(json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))["text"]).strip()
         except Exception:
             return self.send_error(400)
-        if learner is not None and learner.running and text.lower() not in ("stop", "halt", "freeze"):
-            return self.send_json({"ok": False, "error": "Q-learning is running: stop it first (only STOP is accepted now)"})
-        if learner is not None and learner.running:            # STOP also ends the learning run
-            learner.stop()
+        busy = [x for x in (learner, getup_learner) if x is not None and x.running]
+        if busy and text.lower() not in ("stop", "halt", "freeze"):
+            return self.send_json({"ok": False, "error": "A learner is running: stop it first (only STOP is accepted now)"})
+        for x in busy:                                          # STOP also ends the learning run
+            x.stop()
         limit = 2300 if text.startswith("oled bitmap ") else 300          # a picture is 2048 hex digits
         ok = bool(text) and len(text) <= limit and send(text)
         body = json.dumps({"ok": ok}).encode()

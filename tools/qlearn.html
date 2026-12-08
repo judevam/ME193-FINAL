@@ -59,6 +59,7 @@ tr.fell td{color:var(--bad)} tr.ex td:nth-child(3){color:var(--ice)}
 <header>
   <div><h1>C.L.A.R.S.<small>Q-LEARNING &middot; TEACHING THE WALKER TO WALK</small></h1></div>
   <div class="spacer"></div>
+  <a class="pill" href="/replay" target="_blank" title="Watch the table fill in, try by try">replay</a>
   <a class="pill" href="/">&larr; mission control</a>
   <span class="pill" id="pConn">server</span>
 </header>
@@ -264,4 +265,5 @@ es.onerror=()=>{$("pConn").textContent="server: lost";};
 es.onmessage=m=>{const e=JSON.parse(m.data);if(e.kind==="qlearn")onEvent(e);};
 load();
 </script>
+<script src="/interstellar.js"></script>
 </body></html>

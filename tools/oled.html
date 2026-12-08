@@ -249,4 +249,5 @@ px=(()=>{const n=new Uint8Array(W*H);const p=(x,y)=>{if(x>=0&&y>=0&&x<W&&y<H)n[y
   for(let y=-4;y<=4;y++)for(let x=-4;x<=4;x++)if(x*x+y*y<=16){p(52+x,24+y);p(76+x,24+y);}
   for(let x=-20;x<=20;x++){const y=Math.round(10+(-0.02)*x*x+0.8*0)+30;p(64+x,y+4);}return n;})();render();
 </script>
+<script src="/interstellar.js"></script>
 </body></html>
