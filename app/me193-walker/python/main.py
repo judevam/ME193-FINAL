@@ -7,6 +7,7 @@ import json
 import math
 import os
 import queue
+import random
 import re
 import threading
 import time
@@ -18,6 +19,7 @@ import brain
 import display
 import personality
 import skills
+from pose import POSE
 from imu import imu
 
 MQTT_HOST = os.environ.get("MQTT_HOST", "test.mosquitto.org")
@@ -26,12 +28,16 @@ BASE = "ME193/q/jude"
 TOPIC_CMD = f"{BASE}/cmd"
 TOPIC_REPLY = BASE
 TOPIC_STATUS = f"{BASE}/status"
+TOPIC_POSE = f"{BASE}/pose"            # dead-reckoning position and heading (mission control's map page)
 TOPIC_TOKENS = f"{BASE}/tokens"        # live token-by-token view of the model (mission control's neural view)
 USE_LLM = os.environ.get("USE_LLM", "1") == "1"
 # Calibration commands ("servo 0 100") that skip the model. Turn OFF before the demo: the topic is public.
 SERVO_TEST = os.environ.get("SERVO_TEST", "1") == "1"
 
 commands = queue.Queue()
+model_ready = threading.Event()    # set when the start-up warm-up request has finished (or failed)
+WARMUP_MAX = 300                   # seconds; never keep the model locked out longer than this, even if the warm-up hangs
+warm_started = time.time()
 stop_event = threading.Event()
 busy = threading.Event()           # set while a command is being handled (the IMU reactions stay quiet then)
 MEM = skills.MEM
@@ -97,6 +103,12 @@ def tuning_command(parts, command):
     if sub == "play" and len(parts) == 3:
         outcome = skills.run_move(parts[2], stop_event)
         return f"move {parts[2]}: {OUTCOMES.get(outcome, outcome)}"
+    if sub == "free" and len(parts) >= 3:
+        spec = command.strip().split(None, 2)[2]
+        if not re.fullmatch(r"\d\|[01]\|[0-9:;,\- ]+", spec):
+            return "That is not a valid move."
+        outcome = skills.run_spec(spec, stop_event, 30, guard=False)
+        return f"free: {OUTCOMES.get(outcome, outcome)}"
     if sub == "preview" and len(parts) >= 3:
         spec = command.strip().split(None, 2)[2]
         if not re.fullmatch(r"\d\|[01]\|[0-9:;,\- ]+", spec):
@@ -152,6 +164,62 @@ def oled_command(parts):
     return "Usage: oled mood <name> | scene <name> | draw <name> | prog <secs> <program> | bitmap <secs> <hex> | list | off"
 
 
+def home_steps():
+    """The plan that walks back to where the map started: turn to face it, walk the distance (at most 5 steps at a time), face the way it began.
+    Returns a list of (skill, args) steps, or a message (string) if it should not try."""
+    p = POSE.snapshot()
+    dist = math.hypot(p["x"], p["y"])
+    if dist < 1.0:
+        return "I'm already within a step of where I started."
+    if dist > 30:
+        return "That is too far to walk back in one go: about %d steps." % round(dist)
+    heading = p["h"]
+    facing_home = math.degrees(math.atan2(p["x"], -p["y"]))       # the heading that faces the start
+    steps = []
+    turn = ((facing_home - heading + 180.0) % 360.0) - 180.0
+    if abs(turn) >= 8:
+        steps.append(("turn", {"dir": "left" if turn > 0 else "right", "deg": round(abs(turn))}))
+    n = round(dist)
+    while n > 0:
+        c = min(5, n)
+        steps.append(("walk", {"steps": c, "asked": c}))
+        n -= c
+    back = ((0.0 - facing_home + 180.0) % 360.0) - 180.0           # then face the way it started
+    if abs(back) >= 8:
+        steps.append(("turn", {"dir": "left" if back > 0 else "right", "deg": round(abs(back))}))
+    steps.append(("say_done", {}))
+    return steps
+
+
+def pose_command(parts):
+    """pose reset | where | home. The map is an estimate from step counts and the gyro."""
+    sub = parts[1] if len(parts) > 1 else ""
+    if sub == "reset":
+        POSE.reset()
+        reply("Map origin reset: this is now the start, facing forward.")
+        publish_pose(force=True, reset=True)
+    elif sub == "where":
+        POSE.read_heading()
+        p = POSE.snapshot()
+        dist = math.hypot(p["x"], p["y"])
+        reply(f"By dead reckoning I'm about {dist:.1f} steps from where I started (x {p['x']:.1f}, y {p['y']:.1f}), heading {p['h']:.0f} degrees. "
+              "That comes from counting steps and the gyro, so it drifts: treat it as an estimate.")
+    elif sub == "home":
+        steps = home_steps()
+        if isinstance(steps, str):
+            reply(steps)
+        else:
+            status("plan: " + json.dumps(steps))
+            MEM.begin_plan()
+            outcome = run_steps(steps)
+            MEM.end_plan(outcome)
+            return True
+    else:
+        reply("Usage: pose reset | pose where | pose home")
+    status("idle")
+    return True
+
+
 def servo_command(command):
     """Calibration commands that skip the model: 'servo <0-3> <angle>' (one servo, slowly, angle 30-150),
     'servo off' (all limp). Only while SERVO_TEST is on. Returns True if the command was one of these."""
@@ -160,6 +228,8 @@ def servo_command(command):
         reply("I2C devices found: " + str(Bridge.call("i2c_scan")))
         status("idle")
         return True
+    if parts and parts[0] == "pose":                   # the dead-reckoning map
+        return pose_command(parts)
     if parts and parts[0] == "oled":                   # screen only: faces, scenes, drawings
         reply(oled_command(command.split()))
         status("idle")
@@ -182,6 +252,7 @@ def servo_command(command):
         return True
     if parts[1:] == ["off"]:
         Bridge.call("servos_off")
+        skills.ARMED = False
         reply("Servos off (limp).")
     elif parts[1:] == ["where"]:
         reply("Servo angles (0 swing L, 1 lift L, 2 lift R, 3 swing R): " +
@@ -223,6 +294,56 @@ class TokenFeed:
 
     def end(self):
         client.publish(TOPIC_TOKENS, json.dumps({"end": True, "n": self.n}))
+
+
+last_pose = None
+
+
+def publish_pose(force=False, reset=False):
+    """Send the position to the map page when it changed (or every few seconds as a heartbeat)."""
+    global last_pose
+    POSE.read_heading()
+    snap = POSE.snapshot()
+    key = (snap["x"], snap["y"], round(snap["h"]), snap["mv"], snap["what"])
+    now = time.time()
+    if force or last_pose is None or key != last_pose[0] or now - last_pose[1] > 4:
+        last_pose = (key, now)
+        if reset:
+            snap["reset"] = True
+        client.publish(TOPIC_POSE, json.dumps(snap))
+
+
+def pose_publisher():
+    while True:
+        time.sleep(0.2)
+        try:
+            publish_pose()
+        except Exception:
+            pass
+
+
+def say_aside(kind):
+    """A short unprompted remark: sent on the status topic as 'aside: ...' (never as a reply), so mission control can show and speak it."""
+    text = personality.aside(kind)
+    if text:
+        status("aside: " + text)
+
+
+def do_gesture(name):
+    """Body language with what the robot says. Only when it is upright and still, the servos are already holding (not turned off by hand),
+    nobody asked it to stop, and the move is saved in tuning.json. Never raises."""
+    try:
+        if not name or stop_event.is_set() or not skills.ARMED or name not in skills.TUNING.get("moves", {}):
+            return
+        if imu.working():
+            pitch, roll = imu.tilt_degrees()
+            dev, gyro = imu.activity()
+            if max(abs(pitch), abs(roll)) > 25 or dev > 0.2 or gyro > 50:
+                return
+        status(f"gesture: {name}")
+        skills.run_move(name, stop_event, timeout=20)
+    except Exception as exc:
+        status(f"gesture failed: {exc}")
 
 
 def facts():
@@ -332,11 +453,15 @@ def run_steps(steps):
             if not shown:
                 skills.face("happy")
             reply("I am done")
+            if random.random() < 0.35:
+                say_aside("done")
+            do_gesture(personality.gesture("done"))
             status("idle")
         elif skill == "unsupported":
             MEM.stats["refusals"] += 1
             skills.face("refuse")
             reply(args.get("text") or personality.refusal(args["reason"], skills.REFUSALS))
+            do_gesture(personality.gesture(args["reason"]))
             status("idle")
     return "ok"
 
@@ -354,11 +479,19 @@ def handle(command):
         status("idle")
         return
 
-    chat = personality.quick(command)      # name, greetings, dials: answered instantly, no model needed
+    chat = personality.quick(command)      # name, greetings, jokes, dials: answered instantly, no model needed
     if chat:
         skills.face(chat[1])
         reply(chat[0])
+        do_gesture(chat[2])
         status("idle")
+        return
+
+    if USE_LLM and not model_ready.is_set() and time.time() - warm_started < WARMUP_MAX:
+        # A request sent now would sit behind the warm-up and freeze every command after it. Say so and move on.
+        reply("I'm still warming up my brain (about a minute). Try again when the status says 'model ready'.")
+        skills.face("think", 3)
+        status("warming up: command not run, try again when the model is ready")
         return
 
     status("thinking")
@@ -469,22 +602,35 @@ last_activity = time.time()
 asleep = False
 
 
+CHATTER_AFTER = int(os.environ.get("CHATTER_AFTER", "75"))    # seconds of quiet before it makes a remark (once per CHATTER_EVERY)
+CHATTER_EVERY = int(os.environ.get("CHATTER_EVERY", "150"))
+last_chatter = time.time()
+
+
 def note_activity():
     """Something happened (a command, a reaction): reset the sleep timer and wake up if asleep."""
-    global last_activity, asleep
+    global last_activity, asleep, last_chatter
     last_activity = time.time()
+    last_chatter = time.time()
     if asleep:
         asleep = False
         skills.face("idle")
+        say_aside("wake")
 
 
 def sleepy_watch():
-    global asleep
+    global asleep, last_chatter
     while True:
         time.sleep(5)
-        if not asleep and not busy.is_set() and commands.empty() and time.time() - last_activity > SLEEP_AFTER:
+        quiet = not asleep and not busy.is_set() and commands.empty()
+        if quiet and time.time() - last_activity > SLEEP_AFTER:
             asleep = True
+            say_aside("sleep")
             skills.face("sleepy", 0)
+        elif quiet and time.time() - last_activity > CHATTER_AFTER and time.time() - last_chatter > CHATTER_EVERY:
+            last_chatter = time.time()
+            say_aside("idle")
+            skills.face("wink", 3)
 
 
 def worker():
@@ -524,13 +670,16 @@ def warm_up():
     makes the first real command slow). Commands that arrive meanwhile simply wait their turn."""
     if not USE_LLM:
         return
-    started = time.time()
+    global warm_started
+    started = warm_started = time.time()
     status("warming up the model (about a minute)")
     try:
         brain.plan_with_llm("show hi on the display")
         status(f"model ready ({time.time() - started:.0f} s)")
     except Exception as exc:
         status(f"warm-up failed: {exc}")
+    finally:
+        model_ready.set()          # on a failure too: let commands through so they report their own error
 
 
 def boot_banner():
@@ -546,6 +695,7 @@ def boot_banner():
 threading.Thread(target=worker, daemon=True).start()
 threading.Thread(target=boot_banner, daemon=True).start()
 threading.Thread(target=reactions, daemon=True).start()
+threading.Thread(target=pose_publisher, daemon=True).start()
 threading.Thread(target=sleepy_watch, daemon=True).start()
 threading.Thread(target=skills.apply_tuning, daemon=True).start()   # gait numbers from tuning.json -> the sketch
 threading.Thread(target=warm_up, daemon=True).start()

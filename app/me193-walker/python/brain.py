@@ -253,6 +253,27 @@ def display_plan(command, arts=()):
     return None
 
 
+_GESTURE_WORDS = {  # gesture -> what asks for it (the moves themselves are saved in tuning.json)
+    "nod": r"nod|say yes|agree with me",
+    "nope": r"shake your head|say no|nope",
+    "wiggle": r"wiggle|celebrate|victory|boogie|shake it",
+    "sigh": r"sigh|droop|be dramatic",
+    "tap": r"tap your foot|tap your feet|be impatient|impatient",
+    "bow": r"bow|curtsy|take a bow",
+}
+
+
+def gesture_plan(command):
+    """A gesture asked for in plain words ("nod", "take a bow", "do a sigh"): picked by keywords in code, like faces and scenes."""
+    text = re.sub(r"\b(?:please|can you|could you|will you|just)\b", " ", command, flags=re.I)
+    if _DISPLAY_VERB.match(text) or _QUESTION.match(text):
+        return None
+    for name, words in _GESTURE_WORDS.items():
+        if re.search(r"\b(?:%s)\b" % words, text, re.I):
+            return {"can_do": True, "plan": [{"skill": "macro", "name": name}], "raw": f"(answered in code: gesture {name})"}
+    return None
+
+
 _AGAIN = re.compile(r"^\s*(?:please\s+)?(?:do\s+)?(?:that|it)?\s*again\s*[.!]?\s*$", re.I)
 _UNDO = re.compile(r"^\s*(?:please\s+)?undo(?:\s+(?:that|it|the last (?:move|step|one)))?\s*[.!]?\s*$", re.I)
 
@@ -362,6 +383,9 @@ def plan_with_llm(command, moves=(), on_token=None, arts=()):
     shown = display_plan(command, arts)
     if shown:
         return shown
+    moved = gesture_plan(command)
+    if moved:
+        return moved
     names = routine_names(moves)
     messages = [{"role": "system", "content": system_for(names, arts)}]
     for user, assistant in SHOTS:

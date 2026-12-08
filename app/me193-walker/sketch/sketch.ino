@@ -1173,7 +1173,26 @@ bool canvas_show(int secs) {
   return true;
 }
 
+// I2C bus recovery. A restart or re-flash resets this chip but NOT the OLED / PCA9685 / IMU, which keep their power. If the reset
+// lands mid-transfer a device can be left holding SDA low, and then the first Wire call blocks forever: setup() never reaches
+// Bridge.begin() and every request from Python times out. Standard fix: while SDA is stuck low, clock SCL (up to 9 pulses) so the
+// device finishes its byte, then send a STOP. Pins are driven open-drain style (low = drive, high = release to the pull-ups).
+// Wire.begin() re-applies the I2C pin settings afterwards, so it is safe to use these pins as plain GPIO first.
+static void i2cBusRecover() {
+  pinMode(SDA, INPUT_PULLUP);
+  pinMode(SCL, INPUT_PULLUP);
+  delayMicroseconds(20);
+  for (int i = 0; i < 9 && digitalRead(SDA) == LOW; i++) {
+    pinMode(SCL, OUTPUT); digitalWrite(SCL, LOW);  delayMicroseconds(10);
+    pinMode(SCL, INPUT_PULLUP);                    delayMicroseconds(10);
+  }
+  pinMode(SDA, OUTPUT); digitalWrite(SDA, LOW);    delayMicroseconds(10);   // STOP: SDA rises while SCL is high
+  pinMode(SCL, INPUT_PULLUP);                      delayMicroseconds(10);
+  pinMode(SDA, INPUT_PULLUP);                      delayMicroseconds(10);
+}
+
 void setup() {
+  i2cBusRecover();
   initGait();
   Wire.begin();
 #if USE_OLED

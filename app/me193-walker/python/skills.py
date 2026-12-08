@@ -11,6 +11,7 @@ from arduino.app_utils import Bridge
 import brain
 import display
 from imu import imu
+from pose import POSE
 from memory import Memory
 
 MEM = Memory()         # what the robot just did, remembered headings and counters (see memory.py)
@@ -41,6 +42,7 @@ def load_tuning():
 
 
 TUNING = load_tuning()
+ARMED = False          # True once the legs have moved under their own power since the servos were last turned off or the robot fell
 
 
 def apply_tuning(tries=15):
@@ -292,7 +294,12 @@ def run_gait(skill, steps, stop_event, timeout=45, speed=None, stats=None):
     speed = speed or int(TUNING.get("speed", GAIT_SPEED))
     if not Bridge.call("gait_start", GAIT_KIND[skill], steps, max(1, min(3, speed))):
         return "busy" if servo_info() == "ok" else "nodriver"
-    return wait_motion(stop_event, timeout, stats)
+    global ARMED
+    ARMED = True
+    POSE.start(skill, steps)
+    outcome = wait_motion(stop_event, timeout, stats)
+    POSE.finish(outcome)
+    return outcome
 
 
 def move_spec(move):
@@ -385,7 +392,25 @@ def run_move(move, stop_event, timeout=60):
             return "unknown"
     if not Bridge.call("play_keys", move_spec(move)):
         return "busy" if servo_info() == "ok" else "nodriver"
-    return wait_motion(stop_event, timeout)
+    global ARMED
+    ARMED = True
+    POSE.begin_other("gesture: " + (move if isinstance(move, str) else "move"))
+    outcome = wait_motion(stop_event, timeout)
+    POSE.finish(outcome)
+    return outcome
+
+
+def run_spec(spec, stop_event, timeout=30, guard=True):
+    """Play a raw keyframe spec (see move_spec). guard=False switches the tilt guard off: only for the stand-up learner, where the
+    robot is MEANT to be tilted; the spec is still limited by the sketch's per-servo limits, speed limit and watchdog."""
+    if not Bridge.call("play_keys", spec):
+        return "busy" if servo_info() == "ok" else "nodriver"
+    global ARMED
+    ARMED = True
+    POSE.begin_other("getting up" if not guard else "move")
+    outcome = wait_motion(stop_event, timeout, guard=guard)
+    POSE.finish(outcome)
+    return outcome
 
 
 def run_trial(skill, steps, stop_event, speed=None):
@@ -404,7 +429,7 @@ def run_trial(skill, steps, stop_event, speed=None):
             "roll": round(stats["roll"], 1), "secs": round(time.time() - start, 1)}
 
 
-def wait_motion(stop_event, timeout, stats=None):
+def wait_motion(stop_event, timeout, stats=None, guard=True):
     """Wait for the sketch to finish moving. Honours `stop`, and turns the servos off if the robot tips over.
     If `stats` is given (see run_trial) it records the biggest tilt seen, relative to where the robot started."""
     deadline = time.time() + timeout
@@ -421,10 +446,18 @@ def wait_motion(stop_event, timeout, stats=None):
                     break
                 time.sleep(0.1)
             return "stopped"
-        if imu.working():
+        if POSE.moving and POSE.total:                  # keep the map's step count up to date
+            try:
+                m = re.search(r"left=(\d+)", str(Bridge.call("gait_pose")))
+                if m:
+                    POSE.update(int(m.group(1)))
+            except Exception:
+                pass
+        if guard and imu.working():
             pitch, roll = imu.tilt_degrees()
             if abs(pitch) > FALL_DEGREES or abs(roll) > FALL_DEGREES:
                 Bridge.call("servos_off")
+                globals()["ARMED"] = False
                 return "fell"
         if not Bridge.call("gait_busy"):
             return "ok"
